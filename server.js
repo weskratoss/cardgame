@@ -38,7 +38,8 @@ function createRoom() {
   let code;
   do { code = Array.from({ length: 4 }, () => ALPHABET[rnd(ALPHABET.length)]).join(''); } while (rooms.has(code));
   const room = { code, hostId: null, players: [], bots: {}, botN: 0, seats: [null, null], mode: 2, gameType: 'briscola', target: 11,
-                 phase: 'lobby', game: null, timers: [], botT: null, chat: [], chatN: 0, wins: [0, 0], totals: [0, 0], dealer: 0, lastActive: Date.now() };
+                 phase: 'lobby', game: null, timers: [], botT: null, chat: [], chatN: 0, wins: [0, 0, 0, 0], totals: [0, 0], dealer: 0,
+                 hTotals: [0, 0, 0, 0], hTarget: 100, handNo: 0, lastActive: Date.now() };
   rooms.set(code, room);
   return room;
 }
@@ -203,6 +204,118 @@ function scPlay(room, seat, card, take) {
   g.turn = (seat + 1) % g.n;
 }
 
+
+/* ===================== HEARTS (Cuori) =====================
+   Mazzo francese da 52: carte = seme minuscolo + valore 2..14 (11 J, 12 Q, 13 K, 14 A). c=fiori d=quadri s=picche h=cuori */
+const H_SUITS = ['c', 'd', 's', 'h'];
+const hSuit = c => c[0], hVal = c => +c.slice(1);
+const hPts = c => hSuit(c) === 'h' ? 1 : c === 's12' ? 13 : 0;
+const PASS_DIR = ['left', 'right', 'across', 'none'];
+function hSort(h) { return h.sort((a, b) => H_SUITS.indexOf(hSuit(a)) - H_SUITS.indexOf(hSuit(b)) || hVal(a) - hVal(b)); }
+function hDeck() { const d = []; for (const s of H_SUITS) for (let v = 2; v <= 14; v++) d.push(s + v); return shuffle(d); }
+const hTarget = (seat, dir) => dir === 'left' ? (seat + 1) % 4 : dir === 'right' ? (seat + 3) % 4 : (seat + 2) % 4;
+function hBegin(g) { g.state = 'play'; g.turn = g.hands.findIndex(h => h.includes('c2')); }
+function hStart(room) {
+  const deck = hDeck();
+  const hands = [0, 1, 2, 3].map(i => hSort(deck.slice(i * 13, i * 13 + 13)));
+  const dir = PASS_DIR[room.handNo % 4]; room.handNo++;
+  room.game = { type: 'hearts', n: 4, hands, dir, passed: {}, got: null, table: [], turn: null, state: 'pass', broken: false,
+                taken: [0, 0, 0, 0], tricks: 0, trickWin: null, last: null, result: null, handNo: room.handNo };
+  if (dir === 'none') hBegin(room.game);
+}
+function hPass(room, seat, cards) {
+  const g = room.game;
+  g.passed[seat] = cards;
+  g.hands[seat] = g.hands[seat].filter(c => !cards.includes(c));
+  if (Object.keys(g.passed).length < 4) return;
+  g.got = {};
+  for (let s = 0; s < 4; s++) { const t = hTarget(s, g.dir); g.hands[t].push(...g.passed[s]); g.got[t] = g.passed[s]; }
+  g.hands.forEach(hSort);
+  hBegin(g);
+}
+function hLegal(g, seat) {
+  const h = g.hands[seat], first = g.tricks === 0;
+  if (!g.table.length) {
+    if (first) return h.includes('c2') ? ['c2'] : h;
+    if (!g.broken) { const nh = h.filter(c => hSuit(c) !== 'h'); if (nh.length) return nh; }
+    return h;
+  }
+  const lead = hSuit(g.table[0].card), fol = h.filter(c => hSuit(c) === lead);
+  if (fol.length) return fol;
+  if (first) { const safe = h.filter(c => hPts(c) === 0); if (safe.length) return safe; }
+  return h;
+}
+function hWhyNot(g, seat, card) {
+  if (!g.table.length && g.tricks === 0) return 'Il primo giro si apre con il 2 di fiori ♣';
+  if (!g.table.length) return 'I cuori non sono ancora rotti 💔: apri con un altro seme';
+  if (g.hands[seat].some(c => hSuit(c) === hSuit(g.table[0].card))) return 'Devi rispondere al seme giocato';
+  return 'Al primo giro non si possono dare punti (cuori o donna di picche)';
+}
+function hPlay(room, seat, card) {
+  const g = room.game;
+  g.hands[seat] = g.hands[seat].filter(c => c !== card);
+  g.table.push({ seat, card });
+  if (hSuit(card) === 'h') g.broken = true;
+  if (g.table.length < 4) { g.turn = (seat + 1) % 4; return; }
+  const lead = hSuit(g.table[0].card);
+  g.trickWin = g.table.filter(e => hSuit(e.card) === lead).sort((a, b) => hVal(b.card) - hVal(a.card))[0].seat;
+  g.state = 'trick';
+  addTimer(room, () => hCollect(room), TRICK_PAUSE);
+}
+function hCollect(room) {
+  const g = room.game;
+  if (!g || g.state !== 'trick') return;
+  const w = g.trickWin, pts = g.table.reduce((s, e) => s + hPts(e.card), 0);
+  g.taken[w] += pts;
+  g.last = { cards: g.table, winner: w, pts };
+  g.table = []; g.trickWin = null; g.tricks++; g.turn = w;
+  if (g.tricks === 13) hScore(room); else g.state = 'play';
+}
+function hScore(room) {
+  const g = room.game, t = g.taken.slice();
+  const moon = t.findIndex(x => x === 26);
+  const add = moon >= 0 ? t.map((x, i) => i === moon ? 0 : 26) : t;
+  add.forEach((x, i) => { room.hTotals[i] += x; });
+  const res = { taken: t, add, moon, totals: room.hTotals.slice() };
+  if (moon >= 0) sys(room, `🌙 ${nameOf(room, room.seats[moon])} ha fatto CAPPOTTO: 26 punti a tutti gli altri!`);
+  if (Math.max(...room.hTotals) >= room.hTarget) {
+    const min = Math.min(...room.hTotals);
+    res.winners = [0, 1, 2, 3].filter(i => room.hTotals[i] === min);
+    res.winners.forEach(i => room.wins[i]++);
+    g.state = 'matchEnd';
+    sys(room, `🏆 Vince ${res.winners.map(i => nameOf(room, room.seats[i])).join(' e ')} con ${min} punti!`);
+  } else { g.state = 'handEnd'; sys(room, `📊 Fine mano: ${room.hTotals.join(' · ')}`); }
+  g.result = res;
+}
+function botHeartsPass(g, seat) {
+  const h = g.hands[seat], sp = h.filter(c => hSuit(c) === 's').length;
+  const len = s => h.filter(x => hSuit(x) === s).length;
+  const w = c => c === 's12' ? 300 : (hSuit(c) === 's' && hVal(c) > 12 && sp < 5) ? 250 : hSuit(c) === 'h' ? 40 + hVal(c) * 4 : hVal(c) * 3 + (len(hSuit(c)) <= 2 ? 15 : 0);
+  return h.slice().sort((a, b) => w(b) - w(a)).slice(0, 3);
+}
+function botHearts(g, seat) {
+  const L = hLegal(g, seat);
+  if (L.length === 1) return L[0];
+  const asc = L.slice().sort((a, b) => hVal(a) - hVal(b));
+  if (!g.table.length) {
+    const safe = asc.filter(c => hSuit(c) !== 'h' && c !== 's12' && !(hSuit(c) === 's' && hVal(c) > 12));
+    return safe[0] || asc[0];
+  }
+  const lead = hSuit(g.table[0].card);
+  const top = Math.max(...g.table.filter(e => hSuit(e.card) === lead).map(e => hVal(e.card)));
+  const pts = g.table.reduce((s, e) => s + hPts(e.card), 0);
+  if (hSuit(L[0]) === lead) {
+    const under = asc.filter(c => hVal(c) < top);
+    if (under.length) return under[under.length - 1];
+    if (g.table.length === 3 && pts === 0) { const hi = asc.filter(c => c !== 's12'); return hi[hi.length - 1] || asc[asc.length - 1]; }
+    return asc.find(c => c !== 's12') || asc[0];
+  }
+  if (L.includes('s12')) return 's12';
+  const hs = asc.filter(c => hSuit(c) === 'h');
+  if (hs.length) return hs[hs.length - 1];
+  return asc[asc.length - 1];
+}
+
 /* ===================== COMPUTER ===================== */
 function botBriscola(g, seat) {
   const hand = g.hands[seat], trump = suit(g.briscola);
@@ -241,14 +354,25 @@ function botScopa(g, seat) {
 }
 function doPlay(room, seat, card, take) {
   const g = room.game;
-  if (g.type === 'briscola') brPlay(room, seat, card); else scPlay(room, seat, card, take);
+  if (g.type === 'briscola') brPlay(room, seat, card); else if (g.type === 'hearts') hPlay(room, seat, card); else scPlay(room, seat, card, take);
 }
 function botMove(g, seat) {
   if (g.type === 'briscola') return { card: botBriscola(g, seat), take: [] };
+  if (g.type === 'hearts') return { card: botHearts(g, seat), take: [] };
   return botScopa(g, seat);
 }
 function botCheck(room) {
   const g = room.game;
+  if (g && g.type === 'hearts' && g.state === 'pass' && !room.botT && room.phase === 'play') {
+    const bs = [0, 1, 2, 3].filter(s => isBot(room.seats[s]) && !g.passed[s]);
+    if (bs.length) room.botT = setTimeout(() => {
+      room.botT = null;
+      if (room.game !== g || g.state !== 'pass') return;
+      for (const s of bs) if (!g.passed[s]) hPass(room, s, botHeartsPass(g, s));
+      broadcast(room); botCheck(room);
+    }, BOT_DELAY);
+    return;
+  }
   if (!g || g.state !== 'play' || room.botT || room.phase !== 'play') return;
   const id = room.seats[g.turn];
   if (!isBot(id)) return;
@@ -267,10 +391,15 @@ function gameView(room, p) {
   if (!g) return null;
   const mySeat = room.seats.indexOf(p.id);
   const v = { type: g.type, n: g.n, mySeat, turn: g.turn, state: g.state, table: g.table, last: g.last, result: g.result,
-              hands: g.hands.map((h, s) => s === mySeat ? h : h.length), deckN: g.deck.length };
+              hands: g.hands.map((h, s) => s === mySeat ? h : h.length), deckN: g.deck ? g.deck.length : 0 };
   if (g.type === 'briscola') {
     v.briscola = g.briscola; v.trickWin = g.trickWin; v.taken = g.taken;
     v.pts = g.state === 'end' ? g.pts : null;
+  } else if (g.type === 'hearts') {
+    v.deckN = 0; v.dir = g.dir; v.passed = Object.keys(g.passed).map(Number); v.myPassed = mySeat >= 0 && !!g.passed[mySeat];
+    v.got = g.got && mySeat >= 0 ? g.got[mySeat] : null; v.broken = g.broken; v.taken = g.taken; v.tricks = g.tricks;
+    v.trickWin = g.trickWin; v.handNo = g.handNo;
+    v.legal = mySeat >= 0 && g.state === 'play' && g.turn === mySeat ? hLegal(g, mySeat) : [];
   } else {
     v.caps = g.caps.map(c => c.length); v.scope = g.scope; v.deals = g.deals;
     v.capD = g.caps.map(c => c.filter(x => suit(x) === 'D').length);
@@ -281,7 +410,7 @@ function viewFor(room, p) {
   return {
     code: room.code, you: p.id, host: room.hostId, phase: room.phase, mode: room.mode, gameType: room.gameType, target: room.target,
     players: room.players.map(x => ({ id: x.id, name: x.name, online: x.online })),
-    bots: room.bots, seats: room.seats, wins: room.wins, totals: room.totals,
+    bots: room.bots, seats: room.seats, wins: room.wins, totals: room.totals, hTotals: room.hTotals, hTarget: room.hTarget,
     chat: room.chat.slice(-60), chatN: room.chatN,
     game: room.phase === 'play' ? gameView(room, p) : null
   };
@@ -295,7 +424,7 @@ function unseat(room, id) { room.seats = room.seats.map(s => s === id ? null : s
 function startGame(room) {
   clearTimers(room);
   room.phase = 'play';
-  if (room.gameType === 'briscola') brStart(room); else scStart(room);
+  if (room.gameType === 'briscola') brStart(room); else if (room.gameType === 'hearts') hStart(room); else scStart(room);
 }
 
 function handleAction(room, pl, b) {
@@ -323,15 +452,20 @@ function handleAction(room, pl, b) {
     case 'settings': {
       if (!host) return 'Solo chi ha creato la stanza può cambiare le impostazioni';
       if (room.phase !== 'lobby') return 'Partita in corso';
-      if (b.gameType === 'briscola' || b.gameType === 'scopa') { if (b.gameType !== room.gameType) { room.wins = [0, 0]; room.totals = [0, 0]; } room.gameType = b.gameType; }
-      if (+b.mode === 2 || +b.mode === 4) {
+      if (['briscola', 'scopa', 'hearts'].includes(b.gameType)) {
+        if (b.gameType !== room.gameType) { room.wins = [0, 0, 0, 0]; room.totals = [0, 0]; room.hTotals = [0, 0, 0, 0]; }
+        room.gameType = b.gameType;
+        if (b.gameType === 'hearts') b.mode = 4;
+      }
+      if (+b.htarget === 50 || +b.htarget === 100) room.hTarget = +b.htarget;
+      if ((+b.mode === 2 || +b.mode === 4) && !(room.gameType === 'hearts' && +b.mode === 2)) {
         const m = +b.mode;
         if (m !== room.mode) {
           const kept = room.seats.filter(Boolean);
           room.seats = Array(m).fill(null);
           kept.slice(0, m).forEach((id, i) => { room.seats[i] = id; });
           kept.slice(m).forEach(id => { if (isBot(id)) delete room.bots[id]; });
-          room.mode = m; room.wins = [0, 0]; room.totals = [0, 0];
+          room.mode = m; room.wins = [0, 0, 0, 0]; room.totals = [0, 0];
         }
       }
       if (+b.target === 11 || +b.target === 21 || +b.target === 31) room.target = +b.target;
@@ -358,16 +492,16 @@ function handleAction(room, pl, b) {
     }
     case 'shuffle': {
       if (!host || room.phase !== 'lobby') return 'Non disponibile';
-      room.seats = shuffle(room.seats); room.wins = [0, 0]; room.totals = [0, 0];
+      room.seats = shuffle(room.seats); room.wins = [0, 0, 0, 0]; room.totals = [0, 0]; room.hTotals = [0, 0, 0, 0];
       break;
     }
     case 'start': {
       if (!host) return 'Solo chi ha creato la stanza può iniziare';
       if (room.phase !== 'lobby') return 'Partita già in corso';
       if (room.seats.some(s => !s)) return 'Tutti i posti devono essere occupati (anche dal computer 🤖)';
-      room.totals = [0, 0];
+      room.totals = [0, 0]; room.hTotals = [0, 0, 0, 0]; room.handNo = 0;
       startGame(room);
-      sys(room, `🃏 Inizia ${room.gameType === 'briscola' ? 'la briscola' : 'la scopa'}! Buona fortuna a tutti`);
+      sys(room, `🃏 Inizia ${({ briscola: 'la briscola', scopa: 'la scopa', hearts: 'Hearts' })[room.gameType]}! Buona fortuna a tutti`);
       break;
     }
     case 'play': {
@@ -378,12 +512,29 @@ function handleAction(room, pl, b) {
       if (g.turn !== seat) return 'Non è il tuo turno';
       const card = String(b.card || '');
       if (!g.hands[seat].includes(card)) return 'Carta non valida';
+      if (g.type === 'hearts' && !hLegal(g, seat).includes(card)) return hWhyNot(g, seat, card);
       const take = Array.isArray(b.take) ? b.take.map(String) : [];
       doPlay(room, seat, card, take);
       break;
     }
+    case 'pass': {
+      if (!g || g.type !== 'hearts' || g.state !== 'pass') return 'Non è il momento di passare le carte';
+      const seat = room.seats.indexOf(pl.id);
+      if (seat < 0) return 'Stai guardando la partita 👀';
+      if (g.passed[seat]) return 'Hai già passato le carte';
+      const cards = Array.isArray(b.cards) ? [...new Set(b.cards.map(String))] : [];
+      if (cards.length !== 3 || !cards.every(c => g.hands[seat].includes(c))) return 'Scegli esattamente 3 carte';
+      hPass(room, seat, cards);
+      break;
+    }
     case 'proxy': {   // l'host fa giocare il computer al posto di chi è offline
       if (!host) return 'Solo l\'host può farlo';
+      if (g && g.type === 'hearts' && g.state === 'pass') {
+        const off = [0, 1, 2, 3].filter(s => !g.passed[s] && !isBot(room.seats[s]) && !(byId(room, room.seats[s]) || {}).online);
+        if (!off.length) return 'Tutti i giocatori sono collegati';
+        off.forEach(s => { if (g.state === 'pass') hPass(room, s, botHeartsPass(g, s)); });
+        break;
+      }
       if (!g || g.state !== 'play') return 'Non ora';
       const id = room.seats[g.turn], p = byId(room, id);
       if (!p || p.online) return 'Il giocatore è collegato';
@@ -394,8 +545,13 @@ function handleAction(room, pl, b) {
     case 'next': {
       if (!g) return 'Non ora';
       if (room.seats.indexOf(pl.id) < 0 && !host) return 'Solo chi gioca può proseguire';
-      if (g.state === 'handEnd') { room.dealer = (room.dealer + 1) % room.mode; scStart(room); sys(room, '🔄 Nuova smazzata'); }
-      else if (g.state === 'end' || g.state === 'matchEnd') { room.dealer = (room.dealer + 1) % room.mode; if (g.state === 'matchEnd') room.totals = [0, 0]; startGame(room); sys(room, '🔄 Nuova partita!'); }
+      if (g.state === 'handEnd' && g.type === 'hearts') { hStart(room); sys(room, '🔄 Nuova mano'); }
+      else if (g.state === 'handEnd') { room.dealer = (room.dealer + 1) % room.mode; scStart(room); sys(room, '🔄 Nuova smazzata'); }
+      else if (g.state === 'end' || g.state === 'matchEnd') {
+        room.dealer = (room.dealer + 1) % room.mode;
+        if (g.state === 'matchEnd') { room.totals = [0, 0]; room.hTotals = [0, 0, 0, 0]; room.handNo = 0; }
+        startGame(room); sys(room, '🔄 Nuova partita!');
+      }
       else return 'La partita è in corso';
       break;
     }
@@ -535,4 +691,4 @@ if (require.main === module) {
     for (const k of Object.keys(nets)) for (const n of nets[k]) if (n.family === 'IPv4' && !n.internal) console.log('   In casa: http://' + n.address + ':' + PORT);
   });
 }
-module.exports = { server, rooms, scOptions, primiera, brBeats, botScopa, botBriscola };
+module.exports = { server, rooms, scOptions, primiera, brBeats, botScopa, botBriscola, hLegal, hTarget, botHearts, hScore, hStart };
