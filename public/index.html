@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="it">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3b1f12">
-<title>🃏 Briscola & Scopa online</title>
+<title>🃏 Carte online</title>
 <style>
 :root{--wood1:#4a2716;--wood2:#22100a;--felt1:#1f7a4a;--felt2:#0c4227;--gold:#ffc83d;--ink:#fff8ec;--mut:#fff8ecb0;--line:#ffffff26;--card:#ffffff12;--A:#e53935;--B:#1e88e5;--cw:84px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -44,7 +44,8 @@ input.code{text-align:center;letter-spacing:.4em;font-weight:900;font-size:1.4re
 .tA{color:#ff8a80}.tB{color:#82b1ff}
 .off{opacity:.45}
 /* scelta gioco */
-.games{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.games{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gtile.hearts{background:linear-gradient(135deg,#c62828,#6a1b9a)}
 .gtile{border:3px solid transparent;border-radius:18px;padding:14px 10px;cursor:pointer;text-align:center;background:linear-gradient(135deg,#1f7a4a,#0c4227);box-shadow:0 6px 0 #0005}
 .gtile.scopa{background:linear-gradient(135deg,#8e24aa,#4a148c)}
 .gtile.on{border-color:var(--gold);box-shadow:0 0 0 3px #ffc83d55,0 6px 0 #0005}
@@ -129,6 +130,21 @@ input.code{text-align:center;letter-spacing:.4em;font-weight:900;font-size:1.4re
 .cd.back{background:repeating-linear-gradient(45deg,#b71c1c 0 6px,#8e0000 6px 12px);border:3px solid #fff3}
 .cd.back::after{content:"";position:absolute;inset:12%;border:2px solid #ffd54f88;border-radius:6px}
 .cd.mini{--w:46px}.cd.small{--w:58px}
+.cd.fr{background:linear-gradient(160deg,#ffffff,#f1f1f1);border-color:#bdbdbd;color:#1b1b1b}
+.cd.fr.fh,.cd.fr.fd{color:#d32f2f}
+.cd.fr .cv{color:inherit;text-align:center;font-family:system-ui,sans-serif;font-size:calc(var(--w)*.2)}
+.cd.fr .cv i{display:block;font-style:normal;font-size:.85em}
+.cd.fr .fc{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--w)*.56);line-height:1}
+.cd.fr .fc.face{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:calc(var(--w)*.3);inset:20% 16%;border-radius:6px;background:linear-gradient(180deg,#fff8e1,#ffe0b2);border:1px solid #d7b98a}
+.cd.fr .fc.face span{font-size:1.25em}
+.cd.fr.qs{box-shadow:0 0 0 2px #7b1fa2,0 4px 10px #0006}
+.hand.fan{flex-wrap:wrap;gap:6px 0;padding-left:20px}
+.backs.hc{display:flex;flex-direction:row!important;align-items:center;gap:4px}.backs.hc .cd{margin:0!important;--w:34px}
+.hand.fan .cd{--w:56px;margin-left:-20px}
+@media(min-width:700px){.hand.fan .cd{--w:72px;margin-left:-22px}}
+.hand .cd.no{filter:grayscale(.7) brightness(.6);cursor:not-allowed}
+.hand.fan .cd.sel{transform:translateY(-14px)}
+.pts{background:#7b1fa2;color:#fff;border-radius:999px;padding:0 7px;font-size:.75rem;font-weight:900;margin-left:4px}
 .pop{animation:pop .35s}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}}
 .tbl .cd.pop{animation:pop2 .35s}
@@ -182,7 +198,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 let S = null, es = null, offline = false, unloading = false, pollTimer = null, gotLive = false, lastKey = '';
 let session = null;
 try { session = JSON.parse(localStorage.getItem('carte-session') || 'null'); } catch (e) {}
-const UI = { chat: false, seen: 0, sel: null, rules: false };
+const UI = { chat: false, seen: 0, sel: null, rules: false, pass: [] };
 let soundOn = localStorage.getItem('carte-sound') !== '0';
 const seenTable = new Set();
 
@@ -257,6 +273,7 @@ function applyState(st){
   lastKey = key;
   const g = S.game;
   if (!g || g.state !== 'play' || g.turn !== g.mySeat || (UI.sel && !(g.hands[g.mySeat] || []).includes(UI.sel))) UI.sel = null;
+  if (!g || g.type !== 'hearts' || g.state !== 'pass' || g.myPassed) UI.pass = []; else UI.pass = UI.pass.filter(c => g.hands[g.mySeat].includes(c));
   if (S.phase === 'lobby' || UI.chat) UI.seen = S.chatN;
   try { effects(prev, S); } catch (e) {}
   render();
@@ -270,7 +287,7 @@ const pc = id => { if (isBot(id)) return '#546e7a'; const i = S.players.findInde
 const av = id => `<span class="av" style="background:${pc(id)}">${isBot(id) ? '🤖' : esc((nameOf(id)[0] || '?').toUpperCase())}</span>`;
 const teamOf = (n, s) => n === 4 ? s % 2 : s;
 const teamName = t => S.mode === 4 ? `${esc(nameOf(S.seats[t]))} & ${esc(nameOf(S.seats[t + 2]))}` : esc(nameOf(S.seats[t]));
-const myTeam = () => { const g = S.game, s = g ? g.mySeat : S.seats.indexOf(S.you); return s >= 0 ? teamOf(S.mode, s) : null; };
+const myTeam = () => { const g = S.game, s = g ? g.mySeat : S.seats.indexOf(S.you); return s >= 0 ? (S.gameType === 'hearts' ? s : teamOf(S.mode, s)) : null; };
 const teamLabel = t => { const m = myTeam(); return m === null ? teamName(t) : (t === m ? 'Noi' : 'Loro'); };
 
 /* ---------- carte ---------- */
@@ -278,9 +295,18 @@ const LAB = { 1: 'A', 8: 'F', 9: 'C', 10: 'R' };
 const FIG = { 8: ['Fante', '🤺'], 9: ['Cavallo', '🐴'], 10: ['Re', '👑'] };
 const SUITN = { D: 'denari', C: 'coppe', S: 'spade', B: 'bastoni' };
 const VALN = { 1: 'Asso', 8: 'Fante', 9: 'Cavallo', 10: 'Re' };
-const cname = c => `${VALN[+c.slice(1)] || c.slice(1)} di ${SUITN[c[0]]}`;
+const FSYM = { h: '♥', d: '♦', c: '♣', s: '♠' }, FN = { h: 'cuori', d: 'quadri', c: 'fiori', s: 'picche' }, FR = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }, FVN = { 11: 'Jack', 12: 'Donna', 13: 'Re', 14: 'Asso' };
+const isFr = c => c[0] >= 'a';
+const cname = c => isFr(c) ? `${FVN[+c.slice(1)] || c.slice(1)} di ${FN[c[0]]}` : `${VALN[+c.slice(1)] || c.slice(1)} di ${SUITN[c[0]]}`;
 const icon = s => `<svg viewBox="0 0 40 40" aria-hidden="true"><use href="#s-${s}"/></svg>`;
 function cardHTML(c, cls, attrs, tag){
+  if (isFr(c)) {
+    const s = c[0], v = +c.slice(1), lab = FR[v] || v, sym = FSYM[s];
+    const face = { 11: '🤴', 12: '👸', 13: '🫅' }[v];
+    const center = face ? `<div class="fc face"><span>${face}</span>${sym}</div>` : `<div class="fc">${sym}</div>`;
+    tag = tag || 'div';
+    return `<${tag} class="cd fr f${s} ${c === 's12' ? 'qs' : ''} ${cls || ''}" ${attrs || ''} aria-label="${cname(c)}" title="${cname(c)}"><span class="cv tl">${lab}<i>${sym}</i></span><span class="cv br">${lab}<i>${sym}</i></span>${center}</${tag}>`;
+  }
   const s = c[0], v = +c.slice(1), lab = LAB[v] || v;
   const center = v <= 7 ? `<div class="pips p${v}">${Array(v).fill(icon(s)).join('')}</div>`
     : `<div class="fig"><span class="fe">${FIG[v][1]}</span>${icon(s)}<span class="fl">${FIG[v][0]}</span></div>`;
@@ -313,10 +339,12 @@ function effects(prev, cur){
   const myT = g.state === 'play' && g.turn === g.mySeat, wasT = p && p.state === 'play' && p.turn === p.mySeat;
   if (myT && !wasT) { sfx('turn'); vibrate(120); }
   if (p && (g.table.length > p.table.length || (g.last && (!p.last || JSON.stringify(g.last) !== JSON.stringify(p.last))))) sfx('card');
+  if (g.type === 'hearts' && g.result && g.result.moon >= 0 && (!p || !p.result)) { confetti(100); sfx('scopa'); }
   if (g.type === 'scopa' && g.last && g.last.scopa && (!p || !p.last || p.last.n !== g.last.n)) { scopaFx(); sfx('scopa'); confetti(60); vibrate([60, 40, 120]); }
   const fin = s => s === 'end' || s === 'matchEnd';
   if (fin(g.state) && (!p || !fin(p.state))) {
-    const w = g.type === 'briscola' ? g.result.winner : g.result.winner, mt = myTeam();
+    if (g.type === 'hearts') { if (g.state === 'matchEnd') { if (g.result.winners.includes(g.mySeat)) { sfx('win'); confetti(150); vibrate([80, 60, 200]); } else { sfx('lose'); confetti(40); } } return; }
+    const w = g.result.winner, mt = myTeam();
     if (w !== null && w !== undefined && mt !== null) { if (w === mt) { sfx('win'); confetti(150); vibrate([80, 60, 200]); } else sfx('lose'); }
     else if (w !== null && w !== undefined) confetti(60);
   }
@@ -358,7 +386,14 @@ const RULES = {
     'Se porti via tutte le carte dal tavolo fai <b>SCOPA</b> (+1 punto)',
     'A fine smazzata 1 punto ciascuno per: più carte, più denari, settebello, primiera',
     'Valori: Fante 8, Cavallo 9, Re 10. Le carte rimaste in tavola vanno a chi ha preso per ultimo'],
+  hearts: ['Mazzo francese da 52 carte, 4 giocatori, ognuno per sé: <b>vince chi fa MENO punti</b>',
+    'Prima di ogni mano passi 3 carte: a sinistra, a destra, di fronte, poi una mano senza passaggio',
+    'Apre chi ha il 2 di fiori ♣. Devi rispondere al seme; prende la carta più alta del seme d\'uscita',
+    'Ogni cuore ♥ vale 1 punto, la Donna di picche ♠ vale 13. Al primo giro non si danno punti',
+    'Non si può aprire con i cuori finché non sono stati "rotti" (giocati su un altro seme)',
+    '🌙 Cappotto: se prendi tutti i 26 punti, ne prendi 0 e gli altri 26 ciascuno. La partita finisce a 50 o 100'],
 };
+const GNAME = { briscola: 'Briscola', scopa: 'Scopa', hearts: 'Hearts' };
 function render(){
   if (!S) return renderHome();
   const keep = {}; let fid = null, s0 = null, s1 = null;
@@ -397,7 +432,8 @@ function chatBox(){
 function lobbyView(){
   const host = isHost(), m = S.mode, mySeat = S.seats.indexOf(S.you);
   const seatBox = s => {
-    const id = S.seats[s], team = m === 4 ? (s % 2 ? 'tb' : 'ta') : '', tl = m === 4 ? `<span class="lab ${s % 2 ? 'tB' : 'tA'}">Squadra ${s % 2 ? 'blu' : 'rossa'}</span>` : `<span class="lab">Giocatore ${s + 1}</span>`;
+    const teams = m === 4 && S.gameType !== 'hearts';
+    const id = S.seats[s], team = teams ? (s % 2 ? 'tb' : 'ta') : '', tl = teams ? `<span class="lab ${s % 2 ? 'tB' : 'tA'}">Squadra ${s % 2 ? 'blu' : 'rossa'}</span>` : `<span class="lab">Giocatore ${s + 1}</span>`;
     if (id) return `<div class="seat full ${team} ${id === S.you ? 'me' : ''}">${tl}<div>${av(id)} <b>${esc(nameOf(id))}</b>${id === S.you ? ' (tu)' : ''}${!online(id) ? ' 📴' : ''}</div>
       ${host && id !== S.you ? `<button type="button" class="btn ghost sm" data-act="free" data-s="${s}">✕ Libera</button>` : ''}${id === S.you ? '<button type="button" class="btn ghost sm" data-act="stand">Alzati</button>' : ''}</div>`;
     return `<div class="seat ${team}">${tl}<button type="button" class="btn alt sm" data-act="sit" data-s="${s}">🪑 Siediti qui</button>${host ? `<button type="button" class="btn ghost sm" data-act="bot" data-s="${s}">🤖 Computer</button>` : ''}</div>`;
@@ -411,18 +447,20 @@ function lobbyView(){
     <div class="games">
       <button type="button" class="gtile ${gt === 'briscola' ? 'on' : ''}" data-act="gtype" data-g="briscola" ${host ? '' : 'disabled'}><div class="ge">⚔️</div><b>Briscola</b><small>Prese e punti</small></button>
       <button type="button" class="gtile scopa ${gt === 'scopa' ? 'on' : ''}" data-act="gtype" data-g="scopa" ${host ? '' : 'disabled'}><div class="ge">🧹</div><b>Scopa</b><small>Somme e scope</small></button>
+      <button type="button" class="gtile hearts ${gt === 'hearts' ? 'on' : ''}" data-act="gtype" data-g="hearts" ${host ? '' : 'disabled'}><div class="ge">♥️</div><b>Hearts</b><small>Evita i cuori</small></button>
     </div>
-    <div class="seg"><button type="button" class="${m === 2 ? 'on' : ''}" data-act="mode" data-m="2" ${host ? '' : 'disabled'}>👤 vs 👤 &nbsp;2 giocatori</button><button type="button" class="${m === 4 ? 'on' : ''}" data-act="mode" data-m="4" ${host ? '' : 'disabled'}>👥 vs 👥 &nbsp;4 a coppie</button></div>
+    ${gt === 'hearts' ? `<p class="hint">♥️ Hearts si gioca sempre in 4, ognuno per sé</p><div class="seg">${[50, 100].map(t => `<button type="button" class="${S.hTarget === t ? 'on' : ''}" data-act="htarget" data-t="${t}" ${host ? '' : 'disabled'}>Fine partita a ${t} punti</button>`).join('')}</div>` : `<div class="seg"><button type="button" class="${m === 2 ? 'on' : ''}" data-act="mode" data-m="2" ${host ? '' : 'disabled'}>👤 vs 👤 &nbsp;2 giocatori</button><button type="button" class="${m === 4 ? 'on' : ''}" data-act="mode" data-m="4" ${host ? '' : 'disabled'}>👥 vs 👥 &nbsp;4 a coppie</button></div>`}
     ${gt === 'scopa' ? `<div class="seg">${[11, 21, 31].map(t => `<button type="button" class="${S.target === t ? 'on' : ''}" data-act="target" data-t="${t}" ${host ? '' : 'disabled'}>Si vince a ${t}</button>`).join('')}</div>` : ''}
     ${host ? '' : '<p class="hint">Le impostazioni le sceglie chi ha creato la stanza 👑</p>'}
-    <details><summary>📖 Regole della ${gt}</summary><ul>${RULES[gt].map(r => `<li>${r}</li>`).join('')}</ul></details>
+    <details><summary>📖 Regole di ${GNAME[gt]}</summary><ul>${RULES[gt].map(r => `<li>${r}</li>`).join('')}</ul></details>
   </div>
   <div class="card"><div class="top"><h2 style="margin:0">🪑 Al tavolo</h2>${host && m === 4 ? '<button type="button" class="btn ghost sm" data-act="shuffle">🔀 Squadre a caso</button>' : ''}</div>
-    ${m === 4 ? '<p class="hint">I compagni di squadra siedono uno di fronte all\'altro</p>' : ''}
+    ${m === 4 && gt !== 'hearts' ? '<p class="hint">I compagni di squadra siedono uno di fronte all\'altro</p>' : ''}
     <div class="seats m${m}">${order.map(seatBox).join('')}</div>
     ${spect.length ? `<p class="hint">👀 Guardano: ${spect.map(p => esc(p.name)).join(', ')}</p>` : ''}
-    ${S.wins[0] + S.wins[1] ? `<p class="center">🏆 Partite vinte: <b class="tA">${teamName(0)}</b> ${S.wins[0]} – ${S.wins[1]} <b class="tB">${teamName(1)}</b></p>` : ''}
-    ${host ? `<button type="button" class="btn big gold" data-act="start" ${full ? '' : 'disabled'}>▶️ Inizia la ${gt}</button>${full ? '' : '<p class="hint">Riempi tutti i posti (puoi usare il computer 🤖)</p>'}`
+    ${gt === 'hearts' ? (S.wins.some(Boolean) && S.seats.every(Boolean) ? `<p class="center">🏆 Partite vinte: ${S.seats.map((id, i) => `${esc(nameOf(id))} ${S.wins[i]}`).join(' · ')}</p>` : '')
+      : S.wins[0] + S.wins[1] ? `<p class="center">🏆 Partite vinte: <b class="tA">${teamName(0)}</b> ${S.wins[0]} – ${S.wins[1]} <b class="tB">${teamName(1)}</b></p>` : ''}
+    ${host ? `<button type="button" class="btn big gold" data-act="start" ${full ? '' : 'disabled'}>▶️ Inizia ${GNAME[gt]}</button>${full ? '' : '<p class="hint">Riempi tutti i posti (puoi usare il computer 🤖)</p>'}`
       : `<p class="hint">⏳ In attesa che ${esc(nameOf(S.host))} inizi la partita${mySeat < 0 ? ' · siediti in un posto libero per giocare' : ''}</p>`}
   </div>
   <div class="card"><h2>💬 Chat</h2>${chatBox()}</div>`;
@@ -434,9 +472,10 @@ function gameView(){
   const rel = s => (s - my + n) % n;
   const pos = r => n === 2 ? 'top' : ['bottom', 'right', 'top', 'left'][r];
   const cnt = s => typeof g.hands[s] === 'number' ? g.hands[s] : g.hands[s].length;
-  const tcls = s => n === 4 ? (s % 2 ? 'tB' : 'tA') : '';
+  const H = g.type === 'hearts';
+  const tcls = s => n === 4 && !H ? (s % 2 ? 'tB' : 'tA') : '';
   const playing = g.state === 'play';
-  const opp = (s, p) => { const id = S.seats[s]; return `<div class="opp ${p ? 'pos-' + p : ''} ${playing && g.turn === s ? 'turn' : ''}"><div class="nm">${av(id)}<span class="${tcls(s)}">${esc(nameOf(id))}</span>${online(id) ? '' : ' 📴'}</div><div class="backs">${Array(cnt(s)).fill(backHTML('mini')).join('')}</div></div>`; };
+  const opp = (s, p) => { const id = S.seats[s]; return `<div class="opp ${p ? 'pos-' + p : ''} ${playing && g.turn === s ? 'turn' : ''}"><div class="nm">${av(id)}<span class="${tcls(s)}">${esc(nameOf(id))}</span>${H ? `<span class="pts" title="Punti in questa mano">${g.taken[s]}</span>` : ''}${H && g.state === 'pass' ? (g.passed.includes(s) ? ' ✅' : ' ⏳') : ''}${online(id) ? '' : ' 📴'}</div>${H ? `<div class="backs hc">${cnt(s) ? backHTML('mini') + `<span class="badge">×${cnt(s)}</span>` : ''}</div>` : `<div class="backs">${Array(cnt(s)).fill(backHTML('mini')).join('')}</div>`}</div>`; };
   const opps = [...Array(n).keys()].filter(s => s !== my).map(s => opp(s, pos(rel(s)))).join('');
   // tavolo
   const nowKeys = new Set();
@@ -444,7 +483,12 @@ function gameView(){
   let mid = '', banner = '', deck = '';
   let hl = new Set(), opts = [];
   if (g.type === 'scopa' && UI.sel) { opts = scOptions(UI.sel, g.table); opts.forEach(o => o.forEach(c => hl.add(c))); }
-  if (g.type === 'briscola') {
+  if (H) {
+    mid = `<div class="trick t4">${g.table.map(e => cardHTML(e.card, `r${rel(e.seat)} small ${g.trickWin === e.seat ? 'win' : ''} ${fresh(e.card)}`)).join('')}</div>`;
+    if (g.state === 'trick') { const p = g.table.reduce((a, e) => a + (e.card[0] === 'h' ? 1 : e.card === 's12' ? 13 : 0), 0); banner = `🖐️ Prende ${esc(nameOf(S.seats[g.trickWin]))}${p ? ` (+${p} punt${p === 1 ? 'o' : 'i'})` : ''}`; }
+    else if (g.state === 'pass') banner = g.myPassed ? `⏳ Aspettiamo gli altri (${g.passed.length}/4)` : '🔁 Passaggio delle carte';
+    else if (g.last && playing && !g.table.length) banner = `Ultima presa: ${esc(nameOf(S.seats[g.last.winner]))}${g.last.pts ? ` (+${g.last.pts})` : ''}`;
+  } else if (g.type === 'briscola') {
     mid = `<div class="trick ${n === 4 ? 't4' : ''}">${g.table.map(e => { const r = n === 2 ? (rel(e.seat) === 0 ? 0 : 2) : rel(e.seat); return cardHTML(e.card, `r${r} ${n === 4 ? 'small' : ''} ${g.trickWin === e.seat ? 'win' : ''} ${fresh(e.card)}`); }).join('')}</div>`;
     deck = g.deckN > 0 ? `<div class="deck">${cardHTML(g.briscola, 'mini brisc')}${backHTML('mini')}<span class="badge cnt">${g.deckN}</span></div>`
       : `<div class="deck"><span class="badge">Briscola: ${SUITN[g.briscola[0]]}</span></div>`;
@@ -463,21 +507,29 @@ function gameView(){
   let status;
   if (spect) status = `👀 Stai guardando · tocca a ${esc(nameOf(S.seats[g.turn]))}`;
   else if (g.state === 'trick') status = `🖐️ Prende ${esc(nameOf(S.seats[g.trickWin]))}`;
+  else if (H && g.state === 'pass') {
+    const tgt = { left: (my + 1) % 4, right: (my + 3) % 4, across: (my + 2) % 4 }[g.dir], dn = { left: 'a sinistra', right: 'a destra', across: 'di fronte' }[g.dir];
+    status = g.myPassed ? '✅ Carte passate, aspetta gli altri…' : `🔁 Scegli 3 carte da passare ${dn} a ${esc(nameOf(S.seats[tgt]))} (${UI.pass.length}/3)`;
+  }
   else if (!playing) status = '';
   else if (!myTurn) status = `⏳ Tocca a ${esc(nameOf(S.seats[g.turn]))}`;
-  else if (!UI.sel) status = '👉 Tocca a te! Scegli una carta';
+  else if (!UI.sel) status = H && g.tricks === 0 && !g.table.length ? '👉 Tocca a te! Apri con il 2 di fiori ♣' : '👉 Tocca a te! Scegli una carta';
   else if (g.type === 'scopa') status = opts.length === 0 ? `Tocca di nuovo: il ${esc(cname(UI.sel))} va in tavola` : opts.length === 1 ? `Tocca di nuovo per prendere ${opts[0].map(c => esc(cname(c))).join(' + ')}` : 'Scegli quali carte prendere 👇';
   else status = `Tocca di nuovo per giocare il ${esc(cname(UI.sel))}`;
   const hand = spect ? `<div class="center">${opp(0, '')}</div>`
-    : `<div class="hand ${myTurn ? 'mine' : 'wait'}">${g.hands[my].map(c => cardHTML(c, UI.sel === c ? 'sel' : '', `data-act="card" data-c="${c}" type="button"`, 'button')).join('')}</div>`;
+    : `<div class="hand ${H ? 'fan' : ''} ${myTurn || (H && g.state === 'pass' && !g.myPassed) ? 'mine' : 'wait'}">${g.hands[my].map(c => cardHTML(c, `${UI.sel === c || UI.pass.includes(c) ? 'sel' : ''} ${H && myTurn && !g.legal.includes(c) ? 'no' : ''}`, `data-act="card" data-c="${c}" type="button"`, 'button')).join('')}</div>`
+      + (H && g.state === 'pass' && !g.myPassed ? `<button type="button" class="btn big gold" data-act="passGo" ${UI.pass.length === 3 ? '' : 'disabled'}>🔁 Passa le 3 carte</button>` : '')
+      + (H && g.got && g.got.length && g.tricks === 0 && g.state !== 'pass' ? `<p class="hint">Hai ricevuto: ${g.got.map(c => esc(cname(c))).join(', ')}</p>` : '');
   const choose = myTurn && g.type === 'scopa' && UI.sel && opts.length > 1
     ? `<div class="choose"><b>Con il ${esc(cname(UI.sel))} prendi:</b>${opts.map((o, i) => `<button type="button" class="opt" data-act="take" data-i="${i}">${o.map(c => cardHTML(c, 'mini')).join('')}</button>`).join('')}</div>` : '';
   // informazioni
   const mt = myTeam();
   let info = '';
-  if (g.type === 'briscola') info = `<span>⚔️ Briscola: <b>${SUITN[g.briscola[0]]}</b></span><span>🂠 Mazzo: ${g.deckN}</span><span>Prese: ${teamLabel(0)} ${g.taken[0]} · ${teamLabel(1)} ${g.taken[1]} carte</span>`;
+  if (H) info = `<span>${g.broken ? '💔 Cuori rotti' : '❤️ Cuori non ancora rotti'}</span><span>🃏 Mano ${g.handNo} · giro ${Math.min(g.tricks + 1, 13)}/13</span><span>🏁 Totali: ${S.seats.map((id, i) => `${esc(nameOf(id))} ${S.hTotals[i]}`).join(' · ')} (fine a ${S.hTarget})</span>`;
+  else if (g.type === 'briscola') info = `<span>⚔️ Briscola: <b>${SUITN[g.briscola[0]]}</b></span><span>🂠 Mazzo: ${g.deckN}</span><span>Prese: ${teamLabel(0)} ${g.taken[0]} · ${teamLabel(1)} ${g.taken[1]} carte</span>`;
   else info = `<span>🧹 Scope: ${teamLabel(0)} ${g.scope[0]} · ${teamLabel(1)} ${g.scope[1]}</span><span>🂠 Prese: ${g.caps[0]} · ${g.caps[1]}</span><span>💰 Denari: ${g.capD[0]} · ${g.capD[1]}</span><span>🏁 Totale: ${S.totals[0]} – ${S.totals[1]} (a ${S.target})</span>`;
-  const proxy = isHost() && playing && !online(S.seats[g.turn]) ? `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" data-act="proxy">🤖 Gioca al posto di ${esc(nameOf(S.seats[g.turn]))} (offline)</button>` : '';
+  const offPass = H && g.state === 'pass' && S.seats.some((id, i) => !online(id) && !g.passed.includes(i));
+  const proxy = isHost() && offPass ? '<button type="button" class="btn ghost" style="width:100%;margin-top:8px" data-act="proxy">🤖 Passa le carte per chi è offline</button>' : isHost() && playing && !online(S.seats[g.turn]) ? `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" data-act="proxy">🤖 Gioca al posto di ${esc(nameOf(S.seats[g.turn]))} (offline)</button>` : '';
   return `${felt}<div class="me-area"><div class="status ${myTurn ? 'go' : ''}">${status}</div>${hand}${choose}<div class="info">${info}</div>${proxy}</div>${resultView(g, mt)}`;
 }
 
@@ -488,7 +540,16 @@ function resultView(g, mt){
   const th = `<tr><th></th><th class="tA">${teamLabel(0)}</th><th class="tB">${teamLabel(1)}</th></tr>`;
   const row = (l, a, b, w) => `<tr><td>${l}</td><td class="${w === 0 ? 'w' : ''}">${a}</td><td class="${w === 1 ? 'w' : ''}">${b}</td></tr>`;
   let html;
-  if (g.type === 'briscola') {
+  if (g.type === 'hearts') {
+    const order = [0, 1, 2, 3].sort((a, b) => r.totals[a] - r.totals[b]);
+    const end = g.state === 'matchEnd';
+    const title = end ? (r.winners.includes(g.mySeat) ? '🎉 Hai vinto!' : `🏆 Vince ${r.winners.map(i => esc(nameOf(S.seats[i]))).join(' e ')}`) : '📊 Fine mano';
+    html = `<h2>${title}</h2>${r.moon >= 0 ? `<p>🌙 <b>${esc(nameOf(S.seats[r.moon]))}</b> ha fatto cappotto!</p>` : ''}
+      <table class="res-t"><tr><th>Giocatore</th><th>Presi</th><th>Mano</th><th>Totale</th>${end ? '<th>Vinte</th>' : ''}</tr>
+      ${order.map((i, k) => `<tr><td>${k === 0 ? '🥇 ' : ''}${esc(nameOf(S.seats[i]))}${i === g.mySeat ? ' (tu)' : ''}</td><td>${r.taken[i]}</td><td>+${r.add[i]}</td><td class="${k === 0 ? 'w' : ''}"><b>${r.totals[i]}</b></td>${end ? `<td>${S.wins[i]}</td>` : ''}</tr>`).join('')}</table>
+      <p class="hint">Meno punti hai, meglio è · fine partita a ${S.hTarget}</p>
+      ${canNext ? `<button type="button" class="btn big gold" data-act="next">${end ? '🔄 Nuova partita' : '▶️ Prossima mano'}</button>` : ''}`;
+  } else if (g.type === 'briscola') {
     html = `<h2>${head(r.winner)}</h2><table class="res-t">${th}${row('Punti', r.pts[0], r.pts[1], r.winner)}${row('Partite vinte', S.wins[0], S.wins[1], null)}</table>
       ${canNext ? '<button type="button" class="btn big gold" data-act="next">🔄 Nuova partita</button>' : ''}`;
   } else {
@@ -529,6 +590,8 @@ document.addEventListener('click', async e => {
     case 'gtype': act('settings', { gameType: el.dataset.g }); return;
     case 'mode': act('settings', { mode: +el.dataset.m }); return;
     case 'target': act('settings', { target: +el.dataset.t }); return;
+    case 'htarget': act('settings', { htarget: +el.dataset.t }); return;
+    case 'passGo': if (UI.pass.length !== 3) return toast('Scegli 3 carte'); { const cards = UI.pass.slice(); UI.pass = []; act('pass', { cards }); } return;
     case 'sit': act('sit', { seat: +el.dataset.s }); return;
     case 'stand': act('stand'); return;
     case 'bot': act('bot', { seat: +el.dataset.s }); return;
@@ -543,7 +606,17 @@ document.addEventListener('click', async e => {
     case 'quick': act('chat', { text: el.dataset.t }); return;
     case 'card': {
       const g = S.game, c = el.dataset.c;
+      if (g && g.type === 'hearts' && g.state === 'pass') {
+        if (g.myPassed) return toast('Hai già passato le carte');
+        if (UI.pass.includes(c)) UI.pass = UI.pass.filter(x => x !== c);
+        else if (UI.pass.length < 3) UI.pass.push(c); else return toast('Puoi passare solo 3 carte');
+        render(); return;
+      }
       if (!g || g.state !== 'play') return;
+      if (g.type === 'hearts' && g.turn === g.mySeat && !g.legal.includes(c)) {
+        const lead = g.table[0] && g.table[0].card[0];
+        return toast(!g.table.length && g.tricks === 0 ? 'Il primo giro si apre con il 2 di fiori ♣' : !g.table.length ? 'I cuori non sono ancora rotti 💔' : g.hands[g.mySeat].some(x => x[0] === lead) ? 'Devi rispondere al seme giocato' : 'Al primo giro non si danno punti');
+      }
       if (g.turn !== g.mySeat) return toast('Aspetta il tuo turno ⏳');
       if (UI.sel !== c) { UI.sel = c; render(); return; }
       if (g.type === 'scopa') {
