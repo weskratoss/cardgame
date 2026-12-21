@@ -146,6 +146,7 @@
       <button type="button" class="ghost sm" data-act="leave">🚪 ${t('leave')}</button></div>
       ${S.phase === 'play' ? `<div class="wins">🏆 ${t('wins')}: ${winsTxt}</div>` : ''}`;
   }
+  const optLabel = (id, v) => { const k = 'opt.' + id + '.' + v, x = t(k); return x === k ? v : x; };
   function lobby() {
     const host = isHost(), cat = S.catalog.find(c => c.id === S.game), m = GAME_META[S.game];
     const seatsLabel = g => { const [a, b] = SEATS[g]; return a === b ? a : a + '–' + b; };
@@ -161,7 +162,7 @@
       }).join('')}</div></section>` : '';
     // 2) scheda del gioco scelto
     const optsHtml = cat.opts.map(o => `<div class="opts"><span class="tiny">${t('opt.' + o.id)}</span>${o.vals.map(v =>
-      `<button type="button" class="chip ${S.opts[o.id] === v ? 'on' : ''}" ${host ? `data-opt="${o.id}" data-v="${v}"` : 'disabled'}>${v === 0 && o.id === 'target' ? t('opt.target.0') : v}</button>`).join('')}</div>`).join('');
+      `<button type="button" class="chip ${S.opts[o.id] === v ? 'on' : ''}" ${host ? `data-opt="${o.id}" data-v="${v}"` : 'disabled'}>${optLabel(o.id, v)}</button>`).join('')}</div>`).join('');
     const hero = `<section class="panel gamehero">${cover(S.game, true)}<div class="gh-body">
         <div class="gh-cat">${t('cat.' + m.cat)}</div><h2>${t('g.' + S.game)}</h2><p class="muted">${t('d.' + S.game)}</p>
         <div class="opts"><span class="tiny">${t('numPlayers')}</span>${cat.seats.map(n => `<button type="button" class="chip ${S.n === n ? 'on' : ''}" ${host ? `data-n="${n}"` : 'disabled'}>${n}${n === 2 && S.game === 'hearts' ? ' · 1 vs 1' : ''}${n === 4 && cat.teams ? ' · 2 vs 2' : ''}</button>`).join('')}</div>
@@ -222,12 +223,16 @@
     const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
     const keepScroll = ['.gtiles', '.tabs'].map(q => [q, (app.querySelector(q) || {}).scrollLeft || 0]);
     const prev = new Set([...app.querySelectorAll('.stage [data-card]')].map(e => e.dataset.card));
+    const rects = new Map();   // posizioni prima del ridisegno: servono alle animazioni (carte che volano)
+    app.querySelectorAll('.stage [data-card]').forEach(e => { if (e.closest('.overlay')) return;
+      rects.set((e.closest('.hand') ? 'h:' : e.closest('.playslot') ? 'p:' : 't:') + e.dataset.card, e.getBoundingClientRect()); });
+    const dp = app.querySelector('.stage .deckpile'); if (dp) rects.set('deck', dp.getBoundingClientRect());
     const myTurn = S && S.g && S.mySeat >= 0 && S.g.actors.includes(S.mySeat) && S.g.state !== 'handEnd' && S.g.state !== 'matchEnd';
     if (!S) app.innerHTML = home();
     else app.innerHTML = topbar() + (S.phase === 'lobby' ? lobby() : `<div class="wood"><div class="stage ${myTurn ? 'myturn' : ''}">${table()}</div></div>`);
     keepScroll.forEach(([q, x]) => { const e = app.querySelector(q); if (e) e.scrollLeft = x; });
     let newTable = 0, newHand = 0;
-    if (prev.size) app.querySelectorAll('.stage [data-card]').forEach(e => { if (!prev.has(e.dataset.card)) { e.classList.add('fresh'); if (e.closest('.hand')) newHand++; else newTable++; } });
+    if (prev.size) app.querySelectorAll('.stage [data-card]').forEach(e => { if (!prev.has(e.dataset.card) && !e.closest('.overlay')) { e.classList.add('fresh'); if (e.closest('.hand')) newHand++; else newTable++; } });
     if (newTable) SFX.play('card'); else if (newHand) SFX.play('deal');
     if (myTurn && !wasMyTurn) setTimeout(() => SFX.play('turn'), newTable ? 180 : 0);
     wasMyTurn = !!myTurn;
@@ -236,7 +241,7 @@
     if (focusId && $('#' + focusId)) { const e = $('#' + focusId); e.focus(); if (val != null) e.value = val; }
     $('#chatBtn').classList.toggle('hidden', !S);
     if (!S) $('#chat').classList.add('hidden');
-    if (S && TV.GAMEUI[S.game] && TV.GAMEUI[S.game].after && S.phase === 'play') TV.GAMEUI[S.game].after({ S, ui: UI.game, t });
+    if (S && TV.GAMEUI[S.game] && TV.GAMEUI[S.game].after && S.phase === 'play') TV.GAMEUI[S.game].after({ S, ui: UI.game, t, prev: rects.size ? rects : null });
   }
 
   /* ---------- chat ---------- */

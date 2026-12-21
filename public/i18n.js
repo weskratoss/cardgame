@@ -136,6 +136,38 @@
     'mus.repeat': 'Ripeti tutto', 'mus.repeatOne': 'Ripeti il brano', 'mus.pick': 'Scegli un brano', notLegal: 'Questa carta ora non si può giocare', notTurn: 'Aspetta il tuo turno', 'fig.8': 'Fante', 'fig.9': 'Cavallo', 'fig.10': 'Re', allGames: 'Tutti', tabIt: 'Napoletane', tabFr: 'Francesi', tabFun: 'Party', pickGame: 'Scegli il gioco', teamsTag: 'a coppie', settings: 'Impostazioni', tableTitle: 'Il tavolo', ready: 'Tutti seduti: si può iniziare!', missing: 'Mancano {k} giocatori', sitHere: 'Siediti qui', sfx: 'Effetti sonori', seatsN: '{n} posti', hostTag: 'host', youTag: 'tu', you2: 'Tu' });
   Object.assign(EN, { namePh: 'What do they call you at the table?', haveCode: 'Got a code? Join the room', foot1: '8 card games', foot2: 'Private rooms', foot3: 'Chat & music',
     'mus.repeat': 'Repeat all', 'mus.repeatOne': 'Repeat track', 'mus.pick': 'Pick a track', notLegal: 'You cannot play this card now', notTurn: 'Wait for your turn', 'fig.8': 'Jack', 'fig.9': 'Knight', 'fig.10': 'King', allGames: 'All', tabIt: 'Italian', tabFr: 'French', tabFun: 'Party', pickGame: 'Pick a game', teamsTag: 'in pairs', settings: 'Settings', tableTitle: 'The table', ready: 'Everyone is seated: ready to start!', missing: '{k} players missing', sitHere: 'Sit here', sfx: 'Sound effects', seatsN: '{n} seats', hostTag: 'host', youTag: 'you', you2: 'You' });
+  Object.assign(IT, {
+    playBtn: 'Gioca', tapAgain: 'Tocca di nuovo la carta (o ▶ Gioca) per giocarla', takesN: 'Prende {n}', myCaps: 'Le mie prese', capsEmpty: 'Nessuna presa per ora.',
+    lastCardTrump: 'Ultima carta: la briscola', drawnBox: 'Pescate',
+    suggest: 'Suggerimenti:', noTake: 'Nessuna presa: la carta andrà in tavola. Tocca di nuovo per giocarla', willTake: 'Prendi {x}. Tocca di nuovo per giocare',
+    pickTable: 'Tocca in tavola le carte da prendere, poi tocca di nuovo la tua carta', badTake: 'Scegli carte in tavola che valgano in tutto {v}',
+    pickHandFirst: 'Prima scegli una carta dalla tua mano', cantTakeThis: 'Con questa carta non puoi prendere quella', playsTakes: 'gioca {c} e prende {x}',
+    'opt.bg': 'Buon gioco (accusi)', 'opt.bg.0': 'No', 'opt.bg.1': 'Sì', bg: 'Buon gioco',
+    'acc.nap.D': 'Napoletana a Denari', 'acc.nap.C': 'Napoletana a Coppe', 'acc.nap.S': 'Napoletana a Spade', 'acc.nap.B': 'Napoletana a Bastoni',
+    'acc.tris.1': 'Tre Assi', 'acc.tris.2': 'Tre Due', 'acc.tris.3': 'Tre Tre', 'acc.poker.1': 'Quattro Assi', 'acc.poker.2': 'Quattro Due', 'acc.poker.3': 'Quattro Tre',
+    'l.accuso': '🎺 {n} accusa {a} (+{p})', 'l.unoForgot': '😬 {n} non ha detto UNO!: pesca 2 carte',
+    unoHint: 'Ti resta una carta: premi subito UNO! o peschi 2 carte', unoTwo: 'Ti restano 2 carte: ricordati di premere UNO!',
+    unoForgotMe: 'Niente UNO! +2', unoCaughtMe: 'Pizzicato da {n}! +2', unoForgotOther: '{n}: niente UNO! +2',
+    'r.uno': '<li>7 carte a testa. Gioca una carta dello stesso colore, numero o simbolo; i jolly vanno sempre.</li><li>Stop salta il prossimo, Cambio giro inverte, +2 e +4 fanno pescare e saltare il turno.</li><li>Se non vuoi o non puoi giocare peschi una carta: se va bene puoi giocarla subito.</li><li>Quando ti restano 2 carte premi <b>UNO!</b> (prima o subito dopo aver giocato). Se non lo fai entro pochi secondi peschi 2 carte; gli altri possono anche pizzicarti prima.</li><li>Chi finisce le carte guadagna i punti delle carte rimaste agli altri (numeri = valore, azioni 20, jolly 50).</li>',
+    'r.tressette': '<li>40 carte, 10 in mano. Obbligo di rispondere al seme; non ci sono briscole. Le carte che non puoi giocare sono in ombra.</li><li>Forza: 3, 2, A, R, C, F, 7, 6, 5, 4. La mano è ordinata per seme e forza.</li><li>Punti: Asso 1, tre/due/figure 1/3 ciascuno, ultima presa 1. I terzi si arrotondano per difetto.</li><li><b>Buon gioco</b> (se attivo, dichiarato in automatico a inizio mano): napoletana A-2-3 dello stesso seme 3 punti; tre Assi, tre Due o tre Tre 3 punti; quattro 4 punti.</li><li>In 2 dopo ogni presa si pesca dal mazzo e le carte pescate vengono mostrate. In 4 a coppie. Con 📚 rivedi le tue prese in ordine.</li>',
+    'r.scopa': '<li>4 carte in tavola, 3 in mano. Prendi la carta di pari valore o una somma di carte. Se c\u2019è una carta uguale, devi prendere quella.</li><li>Tocca una tua carta: vedi le prese possibili e puoi scegliere in tavola cosa prendere. Tocca di nuovo la carta per giocarla.</li><li>Svuotare il tavolo è una scopa (+1).</li><li>A fine mano: carte, denari, settebello e primiera valgono 1 punto ciascuno. In 4 a coppie.</li>'
+  });
+  Object.assign(EN, {
+    playBtn: 'Play', tapAgain: 'Tap the card again (or ▶ Play) to play it', takesN: '{n} takes it', myCaps: 'My tricks', capsEmpty: 'No tricks yet.',
+    lastCardTrump: 'Last card: the trump', drawnBox: 'Drawn',
+    suggest: 'Suggestions:', noTake: 'No capture: the card goes to the table. Tap again to play it', willTake: 'You take {x}. Tap again to play',
+    pickTable: 'Tap the table cards to capture, then tap your card again', badTake: 'Pick table cards that add up to {v}',
+    pickHandFirst: 'First pick a card from your hand', cantTakeThis: 'You cannot capture that card with this one', playsTakes: 'plays {c} and takes {x}',
+    'opt.bg': 'Declarations (buon gioco)', 'opt.bg.0': 'No', 'opt.bg.1': 'Yes', bg: 'Declarations',
+    'acc.nap.D': 'Napoletana in Coins', 'acc.nap.C': 'Napoletana in Cups', 'acc.nap.S': 'Napoletana in Swords', 'acc.nap.B': 'Napoletana in Clubs',
+    'acc.tris.1': 'Three Aces', 'acc.tris.2': 'Three Twos', 'acc.tris.3': 'Three Threes', 'acc.poker.1': 'Four Aces', 'acc.poker.2': 'Four Twos', 'acc.poker.3': 'Four Threes',
+    'l.accuso': '🎺 {n} declares {a} (+{p})', 'l.unoForgot': '😬 {n} forgot to say UNO!: draws 2 cards',
+    unoHint: 'One card left: press UNO! now or draw 2 cards', unoTwo: 'Two cards left: remember to press UNO!',
+    unoForgotMe: 'No UNO! +2', unoCaughtMe: 'Caught by {n}! +2', unoForgotOther: '{n}: no UNO! +2',
+    'r.uno': '<li>7 cards each. Play a card of the same colour, number or symbol; wilds can always be played.</li><li>Skip skips the next player, Reverse changes direction, +2 and +4 make the next player draw and lose their turn.</li><li>If you cannot or do not want to play, draw one card: if it fits you may play it at once.</li><li>When you have 2 cards left press <b>UNO!</b> (before or right after playing). If you don\u2019t within a few seconds you draw 2 cards; others can also catch you sooner.</li><li>Whoever goes out scores the cards left in the other hands (numbers = face value, actions 20, wilds 50).</li>',
+    'r.tressette': '<li>40 cards, 10 in hand. You must follow suit; there are no trumps. Cards you cannot play are shaded.</li><li>Rank: 3, 2, A, K, Knight, J, 7, 6, 5, 4. Your hand is sorted by suit and strength.</li><li>Points: Ace 1, threes/twos/face cards 1/3 each, last trick 1. Thirds are rounded down.</li><li><b>Declarations</b> (if enabled, declared automatically at the start of the hand): napoletana A-2-3 of one suit 3 points; three Aces, Twos or Threes 3 points; four of them 4 points.</li><li>With 2 players everyone draws after each trick and drawn cards are shown. With 4, pairs. Use 📚 to review your tricks in order.</li>',
+    'r.scopa': '<li>4 cards on the table, 3 in hand. Capture a card of equal value or a set of cards that adds up to it. If an equal card is there, you must take it.</li><li>Tap one of your cards: you see the possible captures and can pick what to take on the table. Tap the card again to play it.</li><li>Clearing the table is a scopa (+1).</li><li>At the end: most cards, most coins, the 7 of coins and primiera are 1 point each. With 4, pairs.</li>'
+  });
   const DICT = { it: IT, en: EN };
   let lang = localStorage.getItem('tv_lang') || ((navigator.language || 'it').toLowerCase().startsWith('it') ? 'it' : 'en');
   if (!DICT[lang]) lang = 'it';
@@ -144,6 +176,7 @@
     if (p) s = s.replace(/\{(\w+)\}/g, (_, x) => {
       let v = p[x];
       if (x === 'g' && typeof v === 'string' && (IT['g.' + v])) v = t('g.' + v);
+      else if (typeof v === 'string' && v[0] === '@' && IT[v.slice(1)]) v = t(v.slice(1));
       return v == null ? '' : v;
     });
     return s;

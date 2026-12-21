@@ -26,8 +26,11 @@
       const btns = [];
       if (myTurn && !g.drawnCard) btns.push(`<button type="button" class="sec" data-udraw>🂠 ${t('draw')}</button>`);
       if (myTurn && g.drawnCard) btns.push(`<button type="button" class="sec" data-upass>⏭ ${t('pass')}</button>`);
-      if (me >= 0 && mine.length <= 2 && !g.safe[me] && (myTurn || g.vuln === me)) btns.push(`<button type="button" class="hot" data-uuno>📣 ${t('unoBtn')}</button>`);
+      const unoNow = g.vuln === me && me >= 0;
+      if (me >= 0 && mine.length <= 2 && !g.safe[me] && (myTurn || unoNow)) btns.push(`<button type="button" class="hot unobtn ${unoNow ? 'urgent' : ''}" data-uuno ${unoNow ? `style="--ut:${g.vulnLeft || 0}ms"` : ''}>📣 ${t('unoBtn')}</button>`);
       if (g.vuln !== null && g.vuln !== me && me >= 0) btns.push(`<button type="button" class="hot" data-ucatch>🫵 ${t('catchBtn', { n: nm(S, g.vuln) })}</button>`);
+      if (unoNow) h += `<div class="info unowarn">⚠️ ${t('unoHint')}</div>`;
+      else if (myTurn && mine.length === 2 && !g.safe[me]) h += `<div class="info unowarn soft">📣 ${t('unoTwo')}</div>`;
       h += status(S, g.drawnCard ? t('drawnPlay') : '') + hand(mine, { sel: new Set([ui.sel]), dim: c => myTurn && !playable.has(c) });
       if (btns.length) h += `<div class="actions">${btns.join('')}</div>`;
       h += `<div class="info">🎯 ${g.target ? g.target : t('single')}</div>`;
@@ -60,7 +63,11 @@
     },
     after(ctx) {
       const { ui, S } = ctx, la = S.g.lastAct;
-      const k = la ? la.n : 0;
+      const k = la ? la.n : 0, pk = S.g.pen ? S.g.pen.n : 0;
+      if (ui.penN === undefined) ui.penN = pk;
+      if (pk !== ui.penN) { ui.penN = pk; const p = S.g.pen;
+        if (p.seat === S.mySeat) banner(p.by == null ? t('unoForgotMe') : t('unoCaughtMe', { n: nm(S, p.by) }));
+        else banner(t('unoForgotOther', { n: nm(S, p.seat) })); }
       if (ui.lastN === undefined) { ui.lastN = k; return; }
       if (k !== ui.lastN) { ui.lastN = k; if (la && la.kind === 'play') { const v = U(la.card).v; if (v === 'f') banner('+4!'); else if (v === 'd') banner('+2!'); else if (v === 's') banner('⊘'); else if (v === 'r' && S.n > 2) banner('⇄'); } }
     }
