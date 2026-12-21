@@ -28,7 +28,7 @@ function newHand(g) {
   for (let s = 0; s < g.n; s++) g.hands.push(sortHand(d.splice(0, 13)));
   g.stock = d; // 26 carte in 2, vuoto in 4
   g.dir = DIRS[g.n][g.handNo % DIRS[g.n].length];
-  Object.assign(g, { table: [], tricks: 0, broken: false, taken: Array(g.n).fill(0), pts: Array(g.n).fill(0), last: null, trickWin: null,
+  Object.assign(g, { table: [], tricks: 0, broken: false, taken: Array(g.n).fill(0), hist: Array.from({ length: g.n }, () => []), pts: Array(g.n).fill(0), last: null, trickWin: null,
                      passSel: Array(g.n).fill(null), result: null, drew: null });
   if (g.dir === 'none') startPlay(g); else g.state = 'pass';
 }
@@ -42,7 +42,8 @@ function collect(ctx, g) {
   const w = g.trickWin;
   g.pts[w] += g.table.reduce((s, e) => s + pts(e.card), 0);
   g.taken[w] += g.table.length; g.tricks++;
-  g.last = { cards: g.table, winner: w };
+  g.hist[w].push(g.table.map(e => e.card));
+  g.last = { cards: g.table, winner: w, n: (g.last ? g.last.n : 0) + 1 };
   g.table = []; g.trickWin = null; g.turn = w; g.drew = null;
   if (g.stock.length) {
     g.drew = [];
@@ -62,7 +63,7 @@ function endHand(ctx, g) {
   } else { g.state = 'handEnd'; ctx.log('l.handScore', { s: g.totals.map((t, s) => ctx.name(s) + ' ' + t).join(' · ') }); }
 }
 module.exports = {
-  id: 'hearts', seats: [2, 4], teams: false, opts: [{ id: 'target', vals: [50, 100], def: 100 }], legal,
+  id: 'hearts', seats: [2, 4], teams: false, botDelay: 1600, opts: [{ id: 'target', vals: [50, 100], def: 100 }], legal,
   create(ctx, n, o) { const g = { n, target: o.target || 100, totals: Array(n).fill(0), handNo: 0 }; newHand(g); return g; },
   nextHand(ctx, g) { g.handNo++; newHand(g); },
   actors(g) { return g.state === 'pass' ? [...Array(g.n).keys()].filter(s => !g.passSel[s]) : g.state === 'play' ? [g.turn] : []; },
@@ -105,7 +106,7 @@ module.exports = {
   view(g, seat) {
     return { turn: g.turn, state: g.state, table: g.table, last: g.last, result: g.result, trickWin: g.trickWin, dir: g.dir,
              hands: g.hands.map((h, s) => s === seat ? h : h.length), pts: g.pts, totals: g.totals, target: g.target, broken: g.broken,
-             stockN: g.stock.length, drew: g.drew, handNo: g.handNo, legal: seat >= 0 ? legal(g, seat) : [],
+             stockN: g.stock.length, drew: g.drew, hist: seat >= 0 ? g.hist[seat] : [], handNo: g.handNo, legal: seat >= 0 ? legal(g, seat) : [],
              passDone: g.passSel.map(Boolean), myPass: seat >= 0 ? g.passSel[seat] : null, passTo: seat >= 0 && g.state === 'pass' ? passTarget(g, seat) : null,
              received: g.state === 'play' && g.tricks === 0 && seat >= 0 && g.received ? g.received[seat] : null };
   },

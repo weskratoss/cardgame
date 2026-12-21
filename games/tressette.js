@@ -12,25 +12,38 @@ function legal(g, seat) {
   const f = h.filter(c => suit(c) === suit(g.table[0].card));
   return f.length ? f : h;
 }
-function newHand(g) {
+/* Buon gioco (accusi), dichiarato in automatico a inizio mano con le 10 carte servite:
+   napoletana (A-2-3 dello stesso seme) 3 punti; tre Assi, tre Due o tre Tre 3 punti; quattro 4 punti. */
+function accusi(hand) {
+  const out = [];
+  for (const su of ['D', 'C', 'S', 'B']) if ([1, 2, 3].every(v => hand.includes(su + v))) out.push({ k: 'nap', s: su, pts: 3, cards: [su + 1, su + 2, su + 3] });
+  for (const v of [1, 2, 3]) { const cs = hand.filter(c => val(c) === v); if (cs.length >= 3) out.push({ k: cs.length === 4 ? 'poker' : 'tris', v, pts: cs.length === 4 ? 4 : 3, cards: cs }); }
+  return out;
+}
+function newHand(g, ctx) {
   const first = (g.dealer + 1) % g.n, deck = italianDeck();
-  Object.assign(g, { deck, hands: deal(deck, g.n, 10, first), table: [], turn: first, th: [0, 0], taken: [0, 0], state: 'play',
-                     trickWin: null, last: null, drawn: null, result: null, tricks: 0 });
+  Object.assign(g, { deck, hands: deal(deck, g.n, 10, first), table: [], turn: first, th: [0, 0], taken: [0, 0], hist: [[], []], acc: [], accPts: [0, 0],
+                     state: 'play', trickWin: null, last: null, drawn: null, result: null, tricks: 0 });
+  if (g.bg) for (let s = 0; s < g.n; s++) for (const a of accusi(g.hands[s])) {
+    g.acc.push(Object.assign({ seat: s }, a)); g.accPts[team(g.n, s)] += a.pts;
+    if (ctx) ctx.log('l.accuso', { n: ctx.name(s), a: '@acc.' + a.k + '.' + (a.s || a.v), p: a.pts });
+  }
 }
 function collect(ctx, g) {
   if (g.state !== 'trick') return;
   const w = g.trickWin, t = team(g.n, w);
   g.th[t] += g.table.reduce((s, e) => s + thirds(e.card), 0);
   g.taken[t] += g.table.length; g.tricks++;
-  g.last = { cards: g.table, winner: w };
+  g.hist[t].push(g.table.map(e => e.card));
+  g.last = { cards: g.table, winner: w, n: g.tricks };
   g.table = []; g.trickWin = null; g.turn = w;
   g.drawn = null;
   if (g.deck.length) { g.drawn = []; for (let k = 0; k < g.n; k++) { const s = (w + k) % g.n; const c = g.deck.shift(); g.hands[s].push(c); g.drawn.push({ seat: s, card: c }); } }
   if (g.hands.every(h => !h.length)) {
     g.th[t] += 3;   // ultima presa
-    const p = g.th.map(x => Math.floor(x / 3));
+    const p = g.th.map((x, k) => Math.floor(x / 3) + g.accPts[k]);
     g.totals[0] += p[0]; g.totals[1] += p[1];
-    g.result = { pts: p, thirds: g.th.slice(), lastTeam: t, totals: g.totals.slice() };
+    g.result = { pts: p, thirds: g.th.slice(), acc: g.accPts.slice(), lastTeam: t, totals: g.totals.slice() };
     const [A, B] = g.totals;
     if (Math.max(A, B) >= g.target && A !== B) {
       const win = A > B ? 0 : 1; g.state = 'matchEnd'; g.result.winner = win; ctx.winTeam(win);
@@ -39,9 +52,10 @@ function collect(ctx, g) {
   } else g.state = 'play';
 }
 module.exports = {
-  id: 'tressette', seats: [2, 4], teams: true, opts: [{ id: 'target', vals: [21, 31, 41], def: 31 }], legal,
-  create(ctx, n, o, prev) { const g = { n, dealer: prev ? (prev.dealer + 1) % n : rnd(n), target: o.target || 31, totals: [0, 0] }; newHand(g); return g; },
-  nextHand(ctx, g) { g.dealer = (g.dealer + 1) % g.n; newHand(g); },
+  id: 'tressette', seats: [2, 4], teams: true, botDelay: 1600, legal, accusi,
+  opts: [{ id: 'target', vals: [21, 31, 41], def: 31 }, { id: 'bg', vals: [0, 1], def: 0 }],
+  create(ctx, n, o, prev) { const g = { n, dealer: prev ? (prev.dealer + 1) % n : rnd(n), target: o.target || 31, bg: !!o.bg, totals: [0, 0] }; newHand(g, ctx); return g; },
+  nextHand(ctx, g) { g.dealer = (g.dealer + 1) % g.n; newHand(g, ctx); },
   actors: g => g.state === 'play' ? [g.turn] : [],
   move(ctx, g, seat, m) {
     if (m.t !== 'play') return 'e.unknown';
@@ -61,6 +75,7 @@ module.exports = {
   view(g, seat) {
     return { turn: g.turn, state: g.state, table: g.table, last: g.last, result: g.result, trickWin: g.trickWin, drawn: g.drawn,
              hands: g.hands.map((h, s) => s === seat ? h : h.length), deckN: g.deck.length, taken: g.taken, totals: g.totals, target: g.target,
+             bg: g.bg, acc: g.acc, accPts: g.accPts, hist: seat >= 0 ? g.hist[team(g.n, seat)] : [],
              legal: seat >= 0 && g.state === 'play' && g.turn === seat ? legal(g, seat) : [] };
   },
   bot(g, seat) {

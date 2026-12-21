@@ -11,7 +11,8 @@ function collect(ctx, g) {
   const w = g.trickWin, t = team(g.n, w);
   g.pts[t] += g.table.reduce((s, e) => s + pts(e.card), 0);
   g.taken[t] += g.table.length;
-  g.last = { cards: g.table, winner: w };
+  g.hist[t].push(g.table.map(e => e.card));
+  g.last = { cards: g.table, winner: w, n: (g.last ? g.last.n : 0) + 1 };
   g.table = []; g.trickWin = null;
   for (let k = 0; k < g.n; k++) { const s = (w + k) % g.n; if (g.deck.length) g.hands[s].push(g.deck.shift()); }
   g.turn = w;
@@ -23,11 +24,11 @@ function collect(ctx, g) {
   } else g.state = 'play';
 }
 module.exports = {
-  id: 'briscola', seats: [2, 4], teams: true, opts: [],
+  id: 'briscola', seats: [2, 4], teams: true, opts: [], botDelay: 1600,
   create(ctx, n, o, prev) {
     const dealer = prev ? (prev.dealer + 1) % n : rnd(n), first = (dealer + 1) % n, deck = italianDeck();
     return { n, dealer, deck, briscola: deck[deck.length - 1], hands: deal(deck, n, 3, first), table: [], turn: first,
-             pts: [0, 0], taken: [0, 0], state: 'play', trickWin: null, last: null, result: null };
+             pts: [0, 0], taken: [0, 0], hist: [[], []], state: 'play', trickWin: null, last: null, result: null };
   },
   actors: g => g.state === 'play' ? [g.turn] : [],
   move(ctx, g, seat, m) {
@@ -47,7 +48,7 @@ module.exports = {
   view(g, seat) {
     return { turn: g.turn, state: g.state, table: g.table, last: g.last, result: g.result, trickWin: g.trickWin,
              hands: g.hands.map((h, s) => s === seat ? h : h.length), deckN: g.deck.length, briscola: g.briscola, taken: g.taken,
-             pts: g.state === 'matchEnd' ? g.pts : null };
+             pts: g.pts, hist: seat >= 0 ? g.hist[team(g.n, seat)] : [] };
   },
   bot(g, seat) {
     const hand = g.hands[seat], trump = suit(g.briscola);

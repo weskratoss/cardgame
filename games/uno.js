@@ -15,6 +15,7 @@ function makeDeck() {
 const P = c => { const [, col, v] = c.split(':'); return { col, v }; };
 const value = c => { const { v } = P(c); return /\d/.test(v) ? +v : (v === 'w' || v === 'f') ? 50 : 20; };
 const playable = (g, c) => { const { col, v } = P(c); if (col === 'k') return true; const t = P(g.top); return col === g.color || v === t.v; };
+const UNO_GRACE = 3500;   // ms per dire UNO! dopo aver giocato la penultima carta
 const nxt = (g, s, k = 1) => ((s + g.dir * k) % g.n + g.n * 2) % g.n;
 function draw(g, s, k) {
   const got = [];
@@ -32,7 +33,7 @@ function newHand(g) {
   let i = g.pile.findIndex(c => /^\d$/.test(P(c).v));
   g.top = g.pile.splice(i, 1)[0]; g.discard = [];
   g.color = P(g.top).col; g.dir = 1; g.turn = (g.dealer + 1) % g.n;
-  Object.assign(g, { state: 'play', drawnCard: null, safe: Array(g.n).fill(false), vuln: null, lastAct: null, result: null, actN: 0 });
+  Object.assign(g, { state: 'play', drawnCard: null, safe: Array(g.n).fill(false), vuln: null, vulnUntil: 0, pen: null, lastAct: null, result: null, actN: 0 });
 }
 function endRound(ctx, g, w) {
   const pts = g.hands.reduce((s, h, i) => s + (i === w ? 0 : h.reduce((a, c) => a + value(c), 0)), 0);
@@ -43,7 +44,7 @@ function endRound(ctx, g, w) {
   } else { g.state = 'handEnd'; ctx.log('l.unoRound', { n: ctx.name(w), p: pts }); }
 }
 module.exports = {
-  id: 'uno', seats: [2, 3, 4, 5, 6, 7, 8], teams: false, opts: [{ id: 'target', vals: [0, 200, 500], def: 200 }], playable,
+  id: 'uno', seats: [2, 3, 4, 5, 6, 7, 8], teams: false, botDelay: 1300, opts: [{ id: 'target', vals: [0, 200, 500], def: 200 }], playable,
   create(ctx, n, o, prev) { const g = { n, dealer: prev ? (prev.dealer + 1) % n : rnd(n), target: o.target === undefined ? 200 : +o.target, totals: Array(n).fill(0) }; newHand(g); return g; },
   nextHand(ctx, g) { g.dealer = (g.dealer + 1) % g.n; newHand(g); },
   actors: g => g.state === 'play' ? [g.turn] : [],
@@ -57,12 +58,12 @@ module.exports = {
     if (m.t === 'catch') {
       if (g.vuln === null || g.vuln === seat) return 'e.noCatch';
       const v = g.vuln; g.vuln = null; draw(g, v, 2);
-      ctx.log('l.caught', { a: ctx.name(seat), b: ctx.name(v) }); g.actN++; return null;
+      g.pen = { seat: v, by: seat, n: ++g.actN };
+      ctx.log('l.caught', { a: ctx.name(seat), b: ctx.name(v) }); return null;
     }
     if (g.turn !== seat) return 'e.turn';
     if (m.t === 'draw') {
       if (g.drawnCard) return 'e.drawn';
-      g.vuln = null;
       const [c] = draw(g, seat, 1);
       g.lastAct = { seat, kind: 'draw', n: ++g.actN };
       if (c && playable(g, c)) { g.drawnCard = c; return null; }
@@ -79,12 +80,20 @@ module.exports = {
     if (!playable(g, c)) return 'e.noMatch';
     const { col, v } = P(c);
     if (col === 'k' && !COL.includes(m.color)) return 'e.color';
-    if (g.vuln !== null && g.vuln !== seat) g.vuln = null;
     g.hands[seat] = g.hands[seat].filter(x => x !== c);
     g.discard.push(g.top); g.top = c; g.color = col === 'k' ? m.color : col; g.drawnCard = null;
     if (m.uno) g.safe[seat] = true;
     const left = g.hands[seat].length;
-    if (left === 1 && !g.safe[seat]) g.vuln = seat;
+    if (left === 1 && !g.safe[seat]) {
+      // non ha detto UNO!: ha pochi secondi per rimediare, poi pesca 2 carte (penalità automatica)
+      g.vuln = seat; g.vulnUntil = Date.now() + UNO_GRACE;
+      ctx.later(() => {
+        if (g.vuln === seat) g.vuln = null;
+        if (g.state !== 'play' || g.hands[seat].length !== 1 || g.safe[seat]) return;
+        draw(g, seat, 2); g.pen = { seat, by: null, n: ++g.actN };
+        ctx.log('l.unoForgot', { n: ctx.name(seat) });
+      }, UNO_GRACE);
+    }
     let effect = null, victim = null;
     if (v === 'r') { if (g.n === 2) effect = 'skip'; else { g.dir *= -1; effect = 'rev'; } }
     g.lastAct = { seat, kind: 'play', card: c, color: g.color, n: ++g.actN };
@@ -100,7 +109,7 @@ module.exports = {
   view(g, seat) {
     return { turn: g.turn, state: g.state, top: g.top, color: g.color, dir: g.dir, pileN: g.pile.length, result: g.result,
              hands: g.hands.map((h, s) => s === seat ? h : h.length), totals: g.totals, target: g.target, vuln: g.vuln, safe: g.safe,
-             drawnCard: seat === g.turn ? g.drawnCard : null, lastAct: g.lastAct,
+             drawnCard: seat === g.turn ? g.drawnCard : null, lastAct: g.lastAct, pen: g.pen, vulnLeft: g.vuln !== null ? Math.max(0, g.vulnUntil - Date.now()) : 0,
              playable: seat >= 0 && seat === g.turn && g.state === 'play' ? g.hands[seat].filter(c => (!g.drawnCard || c === g.drawnCard) && playable(g, c)) : [] };
   },
   bot(g, seat) {
@@ -116,6 +125,6 @@ module.exports = {
     const c = can.sort((a, b) => score(b) - score(a))[0];
     const cnt = {}; h.forEach(x => { const k = P(x).col; if (k !== 'k') cnt[k] = (cnt[k] || 0) + 1; });
     const color = COL.slice().sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0))[0];
-    return { t: 'play', card: c, color, uno: h.length === 2 };
+    return { t: 'play', card: c, color, uno: h.length === 2 && Math.random() > 0.15 };   // ogni tanto il computer se ne dimentica: pizzicalo!
   }
 };

@@ -23,8 +23,31 @@ function newHand(g) {
   const first = (g.dealer + 1) % g.n;
   let deck, table;
   do { deck = italianDeck(); table = deck.splice(0, 4); } while (table.filter(c => val(c) === 10).length >= 3);
-  Object.assign(g, { deck, table, hands: deal(deck, g.n, 3, first), caps: [[], []], scope: [0, 0], lastCap: null, turn: first, first,
+  Object.assign(g, { deck, table, hands: deal(deck, g.n, 3, first), caps: [[], []], hist: [[], []], show: null, scope: [0, 0], lastCap: null, turn: first, first,
                      state: 'play', last: null, result: null });
+}
+const SHOW_MS = 2000;
+function resolve(ctx, g) {
+  if (g.state !== 'show') return;
+  const { seat, card, take, n } = g.show, t = team(g.n, seat);
+  g.show = null; g.state = 'play';
+  const lastOfAll = !g.deck.length && g.hands.every(h => !h.length);
+  g.table = g.table.filter(c => !take.includes(c));
+  g.caps[t].push(card, ...take); g.lastCap = t; g.hist[t].push([card, ...take]);
+  const scopa = !g.table.length && !lastOfAll;
+  if (scopa) g.scope[t]++;
+  g.last = { seat, card, take, scopa, n };
+  advance(ctx, g, seat);
+}
+function advance(ctx, g, seat) {
+  if (g.hands.every(h => !h.length)) {
+    if (g.deck.length) { const h = deal(g.deck, g.n, 3, g.first); h.forEach((x, i) => { g.hands[i] = x; }); }
+    else {
+      if (g.table.length && g.lastCap !== null) { g.caps[g.lastCap].push(...g.table); g.hist[g.lastCap].push(g.table.slice()); g.last.rest = { team: g.lastCap, cards: g.table.slice() }; g.table = []; }
+      score(ctx, g); return;
+    }
+  }
+  g.turn = (seat + 1) % g.n;
 }
 function score(ctx, g) {
   const c = g.caps, cmp = (a, b) => a > b ? 0 : b > a ? 1 : null;
@@ -43,7 +66,7 @@ function score(ctx, g) {
   } else { g.state = 'handEnd'; ctx.log('l.handScore', { s: `${A} – ${B}` }); }
 }
 module.exports = {
-  id: 'scopa', seats: [2, 4], teams: true, opts: [{ id: 'target', vals: [11, 21, 31], def: 11 }], options,
+  id: 'scopa', seats: [2, 4], teams: true, botDelay: 1700, opts: [{ id: 'target', vals: [11, 21, 31], def: 11 }], options,
   create(ctx, n, o, prev) { const g = { n, dealer: prev ? (prev.dealer + 1) % n : rnd(n), target: o.target || 11, totals: [0, 0] }; newHand(g); return g; },
   nextHand(ctx, g) { g.dealer = (g.dealer + 1) % g.n; newHand(g); },
   actors: g => g.state === 'play' ? [g.turn] : [],
@@ -61,29 +84,21 @@ module.exports = {
       if (!chosen) chosen = opts.length === 1 ? opts[0] : opts.slice().sort((a, b) => (b.includes('D7') - a.includes('D7')) || (b.length - a.length))[0];
     }
     g.hands[seat] = g.hands[seat].filter(c => c !== card);
-    const lastOfAll = !g.deck.length && g.hands.every(h => !h.length);
     const n = (g.last ? g.last.n : 0) + 1;
     if (chosen) {
-      g.table = g.table.filter(c => !chosen.includes(c));
-      g.caps[t].push(card, ...chosen); g.lastCap = t;
-      const scopa = !g.table.length && !lastOfAll;
-      if (scopa) g.scope[t]++;
-      g.last = { seat, card, take: chosen, scopa, n };
-    } else { g.table.push(card); g.last = { seat, card, take: [], scopa: false, n }; }
-    if (g.hands.every(h => !h.length)) {
-      if (g.deck.length) { const h = deal(g.deck, g.n, 3, g.first); h.forEach((x, i) => { g.hands[i] = x; }); }
-      else {
-        if (g.table.length && g.lastCap !== null) { g.caps[g.lastCap].push(...g.table); g.last.rest = { team: g.lastCap }; g.table = []; }
-        score(ctx, g); return null;
-      }
+      // la presa resta in mostra per qualche istante: tutti vedono cosa viene preso
+      g.state = 'show'; g.show = { seat, card, take: chosen, n };
+      ctx.later(() => resolve(ctx, g), SHOW_MS);
+      return null;
     }
-    g.turn = (seat + 1) % g.n;
+    g.table.push(card); g.last = { seat, card, take: [], scopa: false, n };
+    advance(ctx, g, seat);
     return null;
   },
   view(g, seat) {
     return { turn: g.turn, state: g.state, table: g.table, last: g.last, result: g.result, hands: g.hands.map((h, s) => s === seat ? h : h.length),
              deckN: g.deck.length, caps: g.caps.map(c => c.length), capD: g.caps.map(c => c.filter(x => suit(x) === 'D').length),
-             scope: g.scope, totals: g.totals, target: g.target };
+             scope: g.scope, totals: g.totals, target: g.target, show: g.show, hist: seat >= 0 ? g.hist[team(g.n, seat)] : [] };
   },
   bot(g, seat) {
     const hand = g.hands[seat];
