@@ -1,0 +1,16 @@
+CARTELLA MUSICA – come organizzarla
+===================================
+Ogni sottocartella qui dentro diventa una CATEGORIA selezionabile nel player 🎵 del sito.
+
+Esempio:
+  public/music/Musica classica/Mozart - Piccola serenata.mp3
+  public/music/Fun music/Jingle bells.mp3
+  public/music/Natale/Last Christmas.mp3
+  public/music/brano-senza-categoria.mp3   -> finisce nella categoria "Varie"
+
+Formati: mp3, m4a, aac, ogg, opus, wav, flac, webm.
+Il nome del file (senza estensione) è il titolo mostrato; i trattini bassi _ diventano spazi.
+Sono ammesse anche sotto-sottocartelle (es. "Classica/Bach"): compaiono come "Classica › Bach".
+Su GitHub ogni file deve pesare meno di 25 MB se lo carichi dal sito web.
+La musica suona solo sul dispositivo di chi la avvia (non è sincronizzata tra i giocatori).
+Usa solo musica che hai il diritto di usare.
