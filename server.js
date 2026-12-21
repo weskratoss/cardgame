@@ -8,7 +8,7 @@ const GAMES = {};
 for (const id of ['briscola', 'tressette', 'scopa', 'hearts', 'uno', 'scala40', 'burraco', 'lostcities']) GAMES[id] = require('./games/' + id);
 const CATALOG = Object.values(GAMES).map(g => ({ id: g.id, seats: g.seats, teams: !!g.teams, opts: g.opts }));
 const BOT_NAMES = ['Ada', 'Leo', 'Mia', 'Teo', 'Zoe', 'Ugo', 'Gea', 'Rio'];
-const TRICK_PAUSE = 1300, BOT_DELAY = 850;
+const TRICK_PAUSE = 2400, BOT_DELAY = 1100;   // ritmo più calmo: la presa resta visibile e i computer "pensano"
 const rooms = new Map();
 
 /* ---------- utilità ---------- */
@@ -78,7 +78,7 @@ function botCheck(r) {
       if (err) emergency(r, g, s);
     }
     touch(r);
-  }, BOT_DELAY);
+  }, G.botDelay || BOT_DELAY);
 }
 function emergency(r, g, s) {   // se un computer si incastra: prova una mossa semplice
   const G = M(r), c = ctx(r);
@@ -168,7 +168,7 @@ function act(r, pid, a) {
       if (mySeat < 0) return 'e.spect';
       const m = a.m && typeof a.m === 'object' ? a.m : {};
       if (m.t === 'catch' || m.t === 'uno') return G.move(ctx(r), r.game, mySeat, m);
-      if (!G.actors(r.game).includes(mySeat)) return r.game.state === 'trick' ? 'e.wait' : 'e.turn';
+      if (!G.actors(r.game).includes(mySeat)) return r.game.state === 'trick' || r.game.state === 'show' ? 'e.wait' : 'e.turn';
       return G.move(ctx(r), r.game, mySeat, m);
     }
     case 'leave': {
