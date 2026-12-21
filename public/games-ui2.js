@@ -1,7 +1,7 @@
 /* Tavolo Verde – interfaccia: UNO!, Scala 40, Burraco, Lost Cities */
 (function () {
   const { t, card, back } = TV, G = TV.GAMEUI;
-  const { esc, fine, nm, tName, cnt, opps, backs, status, hand, banner, resultBox, isEnd, endTitle, commonClick, scoreTable, myHand } = TV._uiHelpers;
+  const { shake, esc, fine, nm, tName, cnt, opps, backs, status, hand, banner, resultBox, isEnd, endTitle, commonClick, scoreTable, myHand } = TV._uiHelpers;
   const COLHEX = { r: '#e53935', y: '#f9c80e', g: '#2e9e4f', b: '#1e6fd9' };
 
   /* ---------------- UNO! ---------------- */
@@ -52,12 +52,11 @@
       if (col) { const c = ui.wild; ui.wild = null; if (!col.dataset.ucol) return ctx.rerender(); ui.sel = null; return ctx.move({ t: 'play', card: c, color: col.dataset.ucol }); }
       const el = e.target.closest('.hand [data-card]'); if (!el) return;
       const c = el.dataset.card, myTurn = g.actors.includes(S.mySeat), ok = (g.playable || []).includes(c);
-      if (myTurn && ok && (ui.sel === c || fine())) {
+      if (myTurn && ok) {
         if (U(c).col === 'k') { ui.wild = c; return ctx.rerender(); }
         ui.sel = null; return ctx.move({ t: 'play', card: c });
       }
-      if (myTurn && !ok) { ctx.toast(t('e.noMatch')); }
-      ui.sel = ui.sel === c ? null : c; ctx.rerender();
+      shake(el); ctx.toast(myTurn ? t('e.noMatch') : t('notTurn'));
     },
     after(ctx) {
       const { ui, S } = ctx, la = S.g.lastAct;
@@ -91,7 +90,7 @@
       : `<div class="tiny">${g.took[team(s)] ? '📦 ' + t('tookPozz') : ''}</div>`));
     const top = g.top;
     const canDraw = myTurn && g.phase === 'draw';
-    h += `<div class="center"><div class="pilebox">${back({ kind: 'blue' })}<span>${t('deck')}: ${g.stockN}</span>${canDraw ? `<button type="button" class="sm" data-rdraw="stock">${t('drawStock')}</button>` : ''}</div>
+    h += `<div class="center"><div class="pilebox" ${canDraw ? 'data-rdraw="stock"' : ''}>${back({ kind: 'blue' })}<span>${t('deck')}: ${g.stockN}</span>${canDraw ? `<button type="button" class="sm" data-rdraw="stock">${t('drawStock')}</button>` : ''}</div>
       <div class="pilebox">${isScala ? (top ? card(top) : '<div class="card" style="opacity:.25"></div>') : `<div class="melds" style="max-width:260px">${(g.disc || []).map(c => card(c, { xs: true })).join('') || '<div class="card sm" style="opacity:.25"></div>'}</div>`}
         <span>${t('discardBtn')}: ${g.discN}</span>${canDraw && g.discN ? `<button type="button" class="sm sec" data-rdraw="discard">${isScala ? t('takeDiscard') : t('takePile', { k: g.discN })}</button>` : ''}</div>
       ${!isScala ? `<div class="pilebox" style="font-size:1.6rem">📦<span>${t('pozzetto')}: ${g.pozzN}</span></div>` : ''}</div>`;

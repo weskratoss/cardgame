@@ -74,16 +74,19 @@
   function home() {
     const name = esc(localStorage.getItem('tv_name') || '');
     const q = new URLSearchParams(location.search).get('room') || '';
-    return `<div class="hero"><div class="big">🃏♥️🪙</div><p>${t('subtitle')}</p></div>
-    <div class="home"><div class="panel">
-      <label class="tiny muted" for="nm">${t('yourName')}</label>
-      <div class="row"><input id="nm" maxlength="20" value="${name}" placeholder="${t('yourName')}" autocomplete="nickname"></div>
-      <div class="row" style="margin-top:.7rem"><button type="button" id="create" style="flex:1">✨ ${t('create')}</button></div>
-      <div class="or">— ${t('or')} —</div>
-      <div class="row"><input id="code" class="code" maxlength="5" placeholder="${t('codePh')}" value="${esc(q)}" autocapitalize="characters"><button type="button" class="sec" id="join">🚪 ${t('join')}</button></div>
-      <p class="tiny muted" style="margin:.7rem 0 0">${t('soloHint')}</p>
-    </div></div>
-    <div style="max-width:900px;margin:1rem auto 0"><div class="cat" style="font-size:1rem">${t('gamesAvail')}</div>${gameTiles(null, false)}</div>`;
+    return `<div class="welcome">
+      <div class="fan">${TV.card('h1', {})}${TV.card('D1', {})}${TV.card('s1', {})}</div>
+      <h2>${t('title')}</h2><p class="tag">${t('subtitle')}</p>
+      <div class="panel">
+        <div class="field"><label for="nm">${t('yourName')}</label>
+          <input id="nm" maxlength="20" value="${name}" placeholder="${t('namePh')}" autocomplete="nickname"></div>
+        <button type="button" id="create" class="btn-block">✨ ${t('create')}</button>
+        <div class="divider">${t('haveCode')}</div>
+        <div class="row"><input id="code" class="code" maxlength="5" placeholder="${t('codePh')}" value="${esc(q)}" autocapitalize="characters" autocomplete="off">
+          <button type="button" class="sec" id="join">${t('join')} →</button></div>
+      </div>
+      <div class="foot"><span>🃏 ${t('foot1')}</span><span>🔒 ${t('foot2')}</span><span>💬 ${t('foot3')}</span></div>
+    </div>`;
   }
   async function doCreate() {
     const name = $('#nm').value.trim(); if (!name) return toast(t('e.name'));
@@ -103,9 +106,9 @@
   const isHost = () => S && S.hostId === pid;
   function topbar() {
     const winsTxt = S.seats.map((x, i) => x ? `${esc(x.name)} ${S.wins[i] || 0}` : '').filter(Boolean).join(' · ');
-    return `<div class="topbar"><span class="codebadge">${S.code}</span>
+    return `<div class="topbar"><span class="codebadge">🔑 ${S.code}</span>
       <button type="button" class="sec sm" data-act="copy">🔗 ${t('copy')}</button>
-      <b>${GAME_META[S.game].em} ${t('g.' + S.game)}</b><span class="sp" style="flex:1"></span>
+      <span class="gametitle">${GAME_META[S.game].em} ${t('g.' + S.game)}</span><span class="sp" style="flex:1"></span>
       <button type="button" class="ghost sm" data-act="rules">📖 ${t('rules')}</button>
       ${S.phase === 'play' && isHost() ? `<button type="button" class="ghost sm" data-act="lobby">↩ ${t('toLobby')}</button>` : ''}
       <button type="button" class="ghost sm" data-act="leave">🚪 ${t('leave')}</button></div>
@@ -158,8 +161,11 @@
     $('#chatIn').placeholder = t('chatPh');
     const app = $('#app');
     const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
+    const prev = new Set([...app.querySelectorAll('.stage [data-card]')].map(e => e.dataset.card));
+    const myTurn = S && S.g && S.mySeat >= 0 && S.g.actors.includes(S.mySeat) && S.g.state !== 'handEnd' && S.g.state !== 'matchEnd';
     if (!S) app.innerHTML = home();
-    else app.innerHTML = topbar() + (S.phase === 'lobby' ? lobby() : `<div class="stage">${table()}</div>`);
+    else app.innerHTML = topbar() + (S.phase === 'lobby' ? lobby() : `<div class="stage ${myTurn ? 'myturn' : ''}">${table()}</div>`);
+    if (prev.size) app.querySelectorAll('.stage [data-card]').forEach(e => { if (!prev.has(e.dataset.card)) e.classList.add('fresh'); });
     if (rulesFor) app.insertAdjacentHTML('beforeend', rulesOverlay());
     if (focusId && $('#' + focusId)) { const e = $('#' + focusId); e.focus(); if (val != null) e.value = val; }
     $('#chatBtn').classList.toggle('hidden', !S);

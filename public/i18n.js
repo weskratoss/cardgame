@@ -132,6 +132,10 @@
     'l.unoRound': '{n} goes out and scores {p} points', 'l.elim': '❌ {n} is out', 'l.champ': '🏆 {n} wins the game!', 'l.closed': '{n} goes out!',
     'l.opened': '{n} opened', 'l.pozz': '{n} takes a pozzetto'
   };
+  Object.assign(IT, { namePh: 'Come ti chiamano a tavola?', haveCode: 'Hai un codice? Entra nella stanza', foot1: '8 giochi di carte', foot2: 'Stanze private', foot3: 'Chat e musica',
+    'mus.repeat': 'Ripeti tutto', 'mus.repeatOne': 'Ripeti il brano', 'mus.pick': 'Scegli un brano', notLegal: 'Questa carta ora non si può giocare', notTurn: 'Aspetta il tuo turno' });
+  Object.assign(EN, { namePh: 'What do they call you at the table?', haveCode: 'Got a code? Join the room', foot1: '8 card games', foot2: 'Private rooms', foot3: 'Chat & music',
+    'mus.repeat': 'Repeat all', 'mus.repeatOne': 'Repeat track', 'mus.pick': 'Pick a track', notLegal: 'You cannot play this card now', notTurn: 'Wait for your turn' });
   const DICT = { it: IT, en: EN };
   let lang = localStorage.getItem('tv_lang') || ((navigator.language || 'it').toLowerCase().startsWith('it') ? 'it' : 'en');
   if (!DICT[lang]) lang = 'it';

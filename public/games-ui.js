@@ -24,7 +24,9 @@
     return `<div class="status">${a.length === 1 ? t('turnOf', { n: nm(S, a[0]) }) : t('waitOthers')}</div>`;
   }
   function hand(cards, o = {}) {
-    return `<div class="hand ${cards.length > 9 ? 'wide' : ''}">${cards.map(c => card(c, { sel: o.sel && o.sel.has(c), dim: o.dim && o.dim(c), play: true })).join('')}</div>`;
+    const n = cards.length, fan = n > 1 && n <= 12 && innerWidth >= 700, step = Math.min(4, 30 / Math.max(n - 1, 1));
+    return `<div class="hand ${n > 9 ? 'wide' : ''}">${cards.map((c, i) => card(c, { sel: o.sel && o.sel.has(c), dim: o.dim && o.dim(c), play: true,
+      attr: fan ? ` style="--rot:${((i - (n - 1) / 2) * step).toFixed(1)}deg"` : '' })).join('')}</div>`;
   }
   function banner(txt) { const d = document.createElement('div'); d.className = 'banner'; d.textContent = txt; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }
   function resultBox(ctx, title, body) {
@@ -56,11 +58,11 @@
     if (commonClick(e, ctx)) return;
     const el = e.target.closest('.hand [data-card]'); if (!el) return;
     const c = el.dataset.card, { S, ui } = ctx, myTurn = S.g.actors.includes(S.mySeat) && S.g.state === 'play';
-    if (myTurn && (ui.sel === c || fine()) && (!legal || legal.includes(c))) { ui.sel = null; ctx.move({ t: 'play', card: c }); return; }
-    if (myTurn && legal && !legal.includes(c)) { ui.sel = null; ctx.toast(t('e.follow')); return ctx.rerender(); }
-    ui.sel = ui.sel === c ? null : c; ctx.rerender();
+    if (myTurn && (!legal || legal.includes(c))) { ui.sel = null; el.classList.add('sel'); ctx.move({ t: 'play', card: c }); return; }
+    shake(el); ctx.toast(myTurn ? t('notLegal') : t('notTurn'));
   }
-  const tapHint = (S, ui) => ui.sel && !fine() && S.g.actors.includes(S.mySeat) ? `<div class="info">👆 ${t('tapAgain')}</div>` : '';
+  const tapHint = () => '';
+  function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   const scoreTable = (heads, rows) => `<table class="score"><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr class="${r.cls || ''}">${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 
   /* ---------------- BRISCOLA ---------------- */
@@ -140,7 +142,8 @@
       if (tk && ui.sel) { const take = ui.choices[+tk.dataset.take], c = ui.sel; ui.sel = null; ui.choices = null; return ctx.move({ t: 'play', card: c, take }); }
       const el = e.target.closest('.hand [data-card]'); if (!el) return;
       const c = el.dataset.card, opts = scopaOptions(c, g.table);
-      if (myTurn && opts.length <= 1 && (ui.sel === c || fine())) { ui.sel = null; ui.choices = null; return ctx.move({ t: 'play', card: c, take: opts[0] || [] }); }
+      if (!myTurn) { shake(el); return ctx.toast(t('notTurn')); }
+      if (opts.length <= 1) { ui.sel = null; ui.choices = null; return ctx.move({ t: 'play', card: c, take: opts[0] || [] }); }
       ui.sel = ui.sel === c ? null : c; ui.choices = ui.sel && myTurn && opts.length > 1 ? opts : null; ui.hover = null; ctx.rerender();
     },
     after(ctx) {
@@ -191,10 +194,9 @@
         return ctx.rerender();
       }
       const legal = g.legal || [], el = e.target.closest('.hand [data-card]');
-      if (el && g.actors.includes(S.mySeat) && !legal.includes(el.dataset.card)) { ctx.toast(t('e.follow').replace(/.*/, legal.length ? '⛔ ' + legal.map(TV.cardLabel).slice(0, 6).join(' ') : '')); return; }
       trickClick(e, ctx, legal);
     }
   };
   TV.GAMEUI = G;
-  TV._uiHelpers = { esc, fine, meSeat, nm, tName, cnt, opps, backs, status, hand, banner, resultBox, isEnd, endTitle, commonClick, scoreTable, myHand };
+  TV._uiHelpers = { shake, esc, fine, meSeat, nm, tName, cnt, opps, backs, status, hand, banner, resultBox, isEnd, endTitle, commonClick, scoreTable, myHand };
 })();
