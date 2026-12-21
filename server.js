@@ -649,19 +649,43 @@ async function handleApi(pathname, b, res) {
   }
   json(res, 404, { error: 'Non trovato' });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+const AUDIO = ['.mp3', '.m4a', '.aac', '.ogg', '.wav'];
 function serveStatic(pathname, res) {
   if (pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
+  if (pathname === '/api/music') {   // elenco delle canzoni presenti in public/music
+    fs.readdir(path.join(PUBLIC, 'music'), (err, files) => {
+      const tracks = (err ? [] : files).filter(f => AUDIO.includes(path.extname(f).toLowerCase()))
+        .sort((a, b) => a.localeCompare(b, 'it', { numeric: true }));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(JSON.stringify({ tracks }));
+    });
+    return;
+  }
   let rel; try { rel = decodeURIComponent(pathname); } catch (e) { res.writeHead(400); return res.end(); }
   if (rel === '/') rel = '/index.html';
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); return res.end('Non trovato'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(data);
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); return res.end('Non trovato'); }
+    const ext = path.extname(file).toLowerCase(), media = AUDIO.includes(ext);
+    const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': media ? 'public, max-age=86400' : 'no-cache', 'Accept-Ranges': 'bytes' };
+    // invio "a pezzi" (Range): necessario perché l'audio funzioni su iPhone e per spostarsi nella canzone
+    const m = /^bytes=(\d*)-(\d*)$/.exec((res.req && res.req.headers.range) || '');
+    if (m && (m[1] || m[2])) {
+      const start = m[1] ? +m[1] : Math.max(0, st.size - +m[2]);
+      const end = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+      if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+      res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': st.size });
+    fs.createReadStream(file).pipe(res);
   });
 }
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
