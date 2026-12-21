@@ -4,6 +4,8 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fine = () => matchMedia('(pointer:fine)').matches;   // con il mouse basta un clic, al tocco due
   const G = {};
+  const AVC = ['#e76f51', '#2a9d8f', '#d4a72c', '#8e7dbe', '#f4a261', '#4ea8de', '#d62828', '#43aa8b'];
+  const tilt = c => { let h = 0; for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) | 0; return ((Math.abs(h) % 13) - 6); };
   const meSeat = S => S.mySeat >= 0 ? S.mySeat : 0;
   const nm = (S, s) => esc(S.seats[s] ? S.seats[s].name : '?');
   const tName = (S, k) => S.teams ? `${nm(S, k)} & ${nm(S, k + 2)}` : nm(S, k);
@@ -12,7 +14,9 @@
   const myHand = S => S.mySeat >= 0 && Array.isArray(S.g.hands[S.mySeat]) ? S.g.hands[S.mySeat] : [];
   function opps(S, info) {
     return `<div class="opps">${others(S).map(s => { const x = S.seats[s];
-      return `<div class="opp ${S.g.actors.includes(s) ? 'turn' : ''} ${S.teams ? (s % 2 ? 'tB' : 'tA') : ''}"><div class="nm">${x && !x.bot && !x.online ? '<span class="dot off"></span>' : ''}${nm(S, s)}</div>${info ? info(s) : ''}</div>`; }).join('')}</div>`;
+      const raw = x ? x.name.replace(/^🤖\s*/, '') : '?';
+      const avatar = `<div class="av ${x && x.bot ? 'bot' : ''} ${x && !x.bot && !x.online ? 'off' : ''}" style="--ac:${AVC[s % 8]}">${x && x.bot ? '🤖' : esc((raw.trim()[0] || '?').toUpperCase())}</div>`;
+      return `<div class="opp ${S.g.actors.includes(s) ? 'turn' : ''} ${S.teams ? (s % 2 ? 'tB' : 'tA') : ''}">${avatar}<div class="nm">${esc(raw)}</div>${info ? info(s) : ''}</div>`; }).join('')}</div>`;
   }
   const backs = (k, kind) => `<div class="mini">${Array.from({ length: Math.min(k, 7) }, () => back({ xs: true, kind })).join('')}</div><div class="tiny">${k} ${t('cards')}</div>`;
   function status(S, mine) {
@@ -52,7 +56,7 @@
   function trick(S, table, win) {
     const n = S.n, me = meSeat(S);
     return `<div class="trick ${n === 2 ? 'two' : ''}">${[...Array(n).keys()].map(s => { const r = (s - me + n) % n, e = table.find(x => x.seat === s);
-      return `<div class="p${r} ${win === s ? 'win' : ''}">${e ? card(e.card, { sm: true }) : '<div class="card sm" style="visibility:hidden"></div>'}<div class="who">${nm(S, s)}</div></div>`; }).join('')}</div>`;
+      return `<div class="p${r} ${win === s ? 'win' : ''}">${e ? card(e.card, { sm: true, attr: ` style="--tilt:${tilt(e.card)}deg"` }) : '<div class="card sm" style="visibility:hidden"></div>'}<div class="who">${nm(S, s)}</div></div>`; }).join('')}</div>`;
   }
   function trickClick(e, ctx, legal) {
     if (commonClick(e, ctx)) return;
@@ -121,7 +125,7 @@
       let h = opps(S, s => backs(cnt(g.hands[s])));
       const hi = ui.choices && ui.hover != null ? ui.choices[ui.hover] : [];
       h += `<div class="center">${g.deckN ? `<div class="pilebox">${back({ sm: true })}<span>${t('deck')}: ${g.deckN}</span></div>` : ''}
-            <div class="melds" style="max-width:560px">${g.table.map(c => card(c, { sm: true, extra: hi.includes(c) ? 'pick' : '' })).join('') || `<span class="muted">${t('onTable')}</span>`}</div></div>`;
+            <div class="melds" style="max-width:560px">${g.table.map(c => card(c, { sm: true, extra: hi.includes(c) ? 'pick' : '', attr: ` style="--tilt:${tilt(c) / 2}deg"` })).join('') || `<span class="muted">${t('onTable')}</span>`}</div></div>`;
       if (g.last) h += `<div class="info">${nm(S, g.last.seat)}: <b>${TV.cardLabel(g.last.card)}</b>${g.last.take.length ? ' → ' + g.last.take.map(TV.cardLabel).join(' ') : ''}${g.last.scopa ? ' 🧹 ' + t('scopaBang') : ''}</div>`;
       if (ui.choices) h += `<div class="actions"><span class="tiny">${t('chooseTake')}</span>${ui.choices.map((o, i) => `<button type="button" class="sm sec" data-take="${i}">${o.map(TV.cardLabel).join(' + ')}</button>`).join('')}</div>`;
       h += status(S) + hand(myHand(S), { sel: new Set([ui.sel]) }) + tapHint(S, ui);

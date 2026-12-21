@@ -139,7 +139,8 @@
     if (e.target.classList.contains('vol-r')) { audio.volume = +e.target.value; LS.set('tv_mvol2', audio.volume); paintRange(); }
   });
   sheet.addEventListener('change', e => { if (e.target.classList.contains('pos')) { audio.currentTime = +e.target.value; dragging = false; } });
-  document.addEventListener('click', e => { if (!sheet.hidden && !root.contains(e.target)) sheet.hidden = true; });
+  // si chiude solo cliccando fuori dal player (composedPath funziona anche se il contenuto è stato appena ridisegnato)
+  document.addEventListener('click', e => { if (!sheet.hidden && !e.composedPath().includes(root)) sheet.hidden = true; });
   let lastSave = 0;
   audio.addEventListener('timeupdate', () => {
     paintRange(); drawPill();

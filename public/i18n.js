@@ -133,9 +133,9 @@
     'l.opened': '{n} opened', 'l.pozz': '{n} takes a pozzetto'
   };
   Object.assign(IT, { namePh: 'Come ti chiamano a tavola?', haveCode: 'Hai un codice? Entra nella stanza', foot1: '8 giochi di carte', foot2: 'Stanze private', foot3: 'Chat e musica',
-    'mus.repeat': 'Ripeti tutto', 'mus.repeatOne': 'Ripeti il brano', 'mus.pick': 'Scegli un brano', notLegal: 'Questa carta ora non si può giocare', notTurn: 'Aspetta il tuo turno' });
+    'mus.repeat': 'Ripeti tutto', 'mus.repeatOne': 'Ripeti il brano', 'mus.pick': 'Scegli un brano', notLegal: 'Questa carta ora non si può giocare', notTurn: 'Aspetta il tuo turno', 'fig.8': 'Fante', 'fig.9': 'Cavallo', 'fig.10': 'Re', allGames: 'Tutti', tabIt: 'Napoletane', tabFr: 'Francesi', tabFun: 'Party', pickGame: 'Scegli il gioco', teamsTag: 'a coppie', settings: 'Impostazioni', tableTitle: 'Il tavolo', ready: 'Tutti seduti: si può iniziare!', missing: 'Mancano {k} giocatori', sitHere: 'Siediti qui', sfx: 'Effetti sonori', seatsN: '{n} posti', hostTag: 'host', youTag: 'tu', you2: 'Tu' });
   Object.assign(EN, { namePh: 'What do they call you at the table?', haveCode: 'Got a code? Join the room', foot1: '8 card games', foot2: 'Private rooms', foot3: 'Chat & music',
-    'mus.repeat': 'Repeat all', 'mus.repeatOne': 'Repeat track', 'mus.pick': 'Pick a track', notLegal: 'You cannot play this card now', notTurn: 'Wait for your turn' });
+    'mus.repeat': 'Repeat all', 'mus.repeatOne': 'Repeat track', 'mus.pick': 'Pick a track', notLegal: 'You cannot play this card now', notTurn: 'Wait for your turn', 'fig.8': 'Jack', 'fig.9': 'Knight', 'fig.10': 'King', allGames: 'All', tabIt: 'Italian', tabFr: 'French', tabFun: 'Party', pickGame: 'Pick a game', teamsTag: 'in pairs', settings: 'Settings', tableTitle: 'The table', ready: 'Everyone is seated: ready to start!', missing: '{k} players missing', sitHere: 'Sit here', sfx: 'Sound effects', seatsN: '{n} seats', hostTag: 'host', youTag: 'you', you2: 'You' });
   const DICT = { it: IT, en: EN };
   let lang = localStorage.getItem('tv_lang') || ((navigator.language || 'it').toLowerCase().startsWith('it') ? 'it' : 'en');
   if (!DICT[lang]) lang = 'it';

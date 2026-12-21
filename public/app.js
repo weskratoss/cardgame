@@ -4,10 +4,42 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GAME_META = {
-    briscola: { em: '🗡️', cat: 'it' }, tressette: { em: '3️⃣', cat: 'it' }, scopa: { em: '🧹', cat: 'it' },
-    hearts: { em: '❤️', cat: 'fr' }, scala40: { em: '🪜', cat: 'fr' }, burraco: { em: '🎴', cat: 'fr' },
-    uno: { em: '🌈', cat: 'fun' }, lostcities: { em: '🧭', cat: 'fun' }
+    briscola: { em: '🗡️', cat: 'it', c1: '#5e1414', c2: '#b8322a', demo: ['D1', 'C3', 'B10'] },
+    tressette: { em: '🎯', cat: 'it', c1: '#14285e', c2: '#2f63b8', demo: ['S3', 'S2', 'S1'] },
+    scopa: { em: '🧹', cat: 'it', c1: '#5a3d0e', c2: '#c48a1f', demo: ['D7', 'C7', 'B7'] },
+    hearts: { em: '❤️', cat: 'fr', c1: '#6b0f2a', c2: '#d63a62', demo: ['s12', 'h14', 'h10'] },
+    scala40: { em: '🪜', cat: 'fr', c1: '#0f4a36', c2: '#2a9466', demo: ['c5a', 'c6a', 'c7a'] },
+    burraco: { em: '🎴', cat: 'fr', c1: '#33175a', c2: '#7446b3', demo: ['j1a', 's2a', 'd13a'] },
+    uno: { em: '🌈', cat: 'fun', c1: '#b3121b', c2: '#f08a1c', demo: ['u:r:7:a', 'u:k:f:1', 'u:b:s:a'] },
+    lostcities: { em: '🧭', cat: 'fun', c1: '#4a3215', c2: '#b5833b', demo: ['x:y:0:1', 'x:b:7:1', 'x:r:10:1'] }
   };
+  /* ---------- effetti sonori sintetizzati (nessun file) ---------- */
+  const SFX = (() => {
+    let ac = null, on = localStorage.getItem('tv_sfx') !== '0';
+    const A = () => (ac = ac || new (window.AudioContext || window.webkitAudioContext)());
+    function noise(dur, freq, gain) {
+      const a = A(), n = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      src.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .9; g.gain.value = gain;
+      src.connect(f).connect(g).connect(a.destination); src.start();
+    }
+    function tone(freq, delay, dur, gain) {
+      const a = A(), o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + delay;
+      o.type = 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(gain, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+      o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + .05);
+    }
+    return {
+      play(k) { if (!on) return; try { if (k === 'card') noise(.1, 2200, .7); if (k === 'deal') noise(.07, 3400, .35); if (k === 'turn') { tone(660, 0, .18, .07); tone(990, .12, .25, .06); } } catch {} },
+      toggle() { on = !on; localStorage.setItem('tv_sfx', on ? '1' : '0'); return on; }, get on() { return on; }
+    };
+  })();
+  let lobbyCat = 'all', wasMyTurn = false;
+  function cover(g, big) {
+    const m = GAME_META[g];
+    return `<div class="cover ${big ? 'big' : ''}" style="--c1:${m.c1};--c2:${m.c2}"><span class="cv-em">${m.em}</span>
+      <div class="cv-fan">${m.demo.map(c => TV.card(c, big ? { sm: true } : { xs: true })).join('')}</div></div>`;
+  }
   const ORDER = ['briscola', 'tressette', 'scopa', 'hearts', 'scala40', 'burraco', 'uno', 'lostcities'];
   const SEATS = { briscola: [2, 4], tressette: [2, 4], scopa: [2, 4], hearts: [2, 4], uno: [2, 8], scala40: [2, 6], burraco: [2, 4], lostcities: [2, 2] };
   let pid = localStorage.getItem('tv_pid');
@@ -115,29 +147,56 @@
       ${S.phase === 'play' ? `<div class="wins">🏆 ${t('wins')}: ${winsTxt}</div>` : ''}`;
   }
   function lobby() {
-    const host = isHost(), cat = S.catalog.find(c => c.id === S.game);
-    const seatRows = S.seats.map((x, i) => {
-      const team = S.teams ? (i % 2 ? 'teamB' : 'teamA') : '';
-      let body;
-      if (!x) body = `<span class="nm muted">${t('free')}</span>${S.mySeat !== i ? `<button type="button" class="sm sec" data-seat="${i}">${t('sit')}</button>` : ''}${host ? `<button type="button" class="sm" data-bot="${i}">${t('addBot')}</button>` : ''}`;
-      else if (x.bot) body = `<span class="nm">${esc(x.name)}</span>${host ? `<button type="button" class="sm ghost" data-unbot="${i}">${t('removeBot')}</button>` : ''}`;
-      else body = `<span class="nm"><span class="dot ${x.online ? '' : 'off'}"></span>${esc(x.name)}${x.id === pid ? ` (${t('you')})` : ''}${x.id === S.hostId ? ` 👑` : ''}</span>
-        ${x.id === pid ? `<button type="button" class="sm ghost" data-act="stand">${t('standUp')}</button>` : ''}${host && x.id !== pid && !x.online ? `<button type="button" class="sm" data-bot="${i}">${t('addBot')}</button>` : ''}`;
-      return `<div class="seatrow ${team}"><span class="tiny muted">#${i + 1}${S.teams ? ' · ' + t('team') + ' ' + (i % 2 ? 'B' : 'A') : ''}</span>${body}</div>`;
+    const host = isHost(), cat = S.catalog.find(c => c.id === S.game), m = GAME_META[S.game];
+    const seatsLabel = g => { const [a, b] = SEATS[g]; return a === b ? a : a + '–' + b; };
+    // 1) scelta del gioco (solo host)
+    const tabs = [['all', '✨ ' + t('allGames')], ['it', '🪙 ' + t('tabIt')], ['fr', '♠️ ' + t('tabFr')], ['fun', '🎉 ' + t('tabFun')]];
+    const picker = host ? `<section class="picker"><div class="pk-head"><h3>🎲 ${t('pickGame')}</h3>
+        <div class="tabs">${tabs.map(([k, l]) => `<button type="button" class="${lobbyCat === k ? 'on' : ''}" data-ltab="${k}">${l}</button>`).join('')}</div></div>
+      <div class="gtiles">${ORDER.filter(g => lobbyCat === 'all' || GAME_META[g].cat === lobbyCat).map(g => {
+        const c = S.catalog.find(x => x.id === g);
+        return `<button type="button" class="gtile ${g === S.game ? 'on' : ''}" data-pick="${g}">${cover(g)}
+          <div class="gt-body"><b>${t('g.' + g)}</b><small>${t('d.' + g)}</small>
+          <span class="gt-meta">👥 ${seatsLabel(g)}${c.teams ? ' · ' + t('teamsTag') : ''}</span></div>${g === S.game ? '<span class="gt-check">✓</span>' : ''}</button>`;
+      }).join('')}</div></section>` : '';
+    // 2) scheda del gioco scelto
+    const optsHtml = cat.opts.map(o => `<div class="opts"><span class="tiny">${t('opt.' + o.id)}</span>${o.vals.map(v =>
+      `<button type="button" class="chip ${S.opts[o.id] === v ? 'on' : ''}" ${host ? `data-opt="${o.id}" data-v="${v}"` : 'disabled'}>${v === 0 && o.id === 'target' ? t('opt.target.0') : v}</button>`).join('')}</div>`).join('');
+    const hero = `<section class="panel gamehero">${cover(S.game, true)}<div class="gh-body">
+        <div class="gh-cat">${t('cat.' + m.cat)}</div><h2>${t('g.' + S.game)}</h2><p class="muted">${t('d.' + S.game)}</p>
+        <div class="opts"><span class="tiny">${t('numPlayers')}</span>${cat.seats.map(n => `<button type="button" class="chip ${S.n === n ? 'on' : ''}" ${host ? `data-n="${n}"` : 'disabled'}>${n}${n === 2 && S.game === 'hearts' ? ' · 1 vs 1' : ''}${n === 4 && cat.teams ? ' · 2 vs 2' : ''}</button>`).join('')}</div>
+        ${optsHtml}
+        <details><summary>📖 ${t('rules')}</summary><ul class="rules">${t('r.' + S.game)}</ul></details></div></section>`;
+    // 3) il tavolo con i posti
+    const n = S.n, filled = S.seats.filter(Boolean).length, AVC = ['#e76f51', '#2a9d8f', '#d4a72c', '#8e7dbe', '#f4a261', '#4ea8de', '#d62828', '#43aa8b'];
+    const chairs = S.seats.map((x, i) => {
+      const ang = Math.PI / 2 + i * 2 * Math.PI / n, left = 50 + 41 * Math.cos(ang), top = 50 + 38 * Math.sin(ang);
+      const team = S.teams ? (i % 2 ? 'tB' : 'tA') : '', me = x && !x.bot && x.id === pid;
+      let avatar, name, btns = '';
+      if (!x) {
+        avatar = `<button type="button" class="av empty" ${S.mySeat !== i ? `data-seat="${i}" title="${t('sitHere')}"` : ''}>＋</button>`;
+        name = `<span class="muted2">${t('free')}</span>`;
+        if (host) btns = `<button type="button" class="mini-b" data-bot="${i}" title="${t('addBot')}">🤖 +</button>`;
+      } else if (x.bot) {
+        avatar = `<div class="av bot" style="--ac:${AVC[i % 8]}">🤖</div>`; name = esc(x.name.replace(/^🤖\s*/, ''));
+        if (host) btns = `<button type="button" class="mini-b" data-unbot="${i}" title="${t('removeBot')}">✕</button>`;
+      } else {
+        avatar = `<div class="av ${x.online ? '' : 'off'}" style="--ac:${AVC[i % 8]}">${esc(x.name.trim()[0] || '?').toUpperCase()}${x.id === S.hostId ? '<span class="crown">👑</span>' : ''}</div>`;
+        name = esc(x.name) + (me ? ` <em>(${t('youTag')})</em>` : '');
+        if (me) btns = `<button type="button" class="mini-b" data-act="stand">${t('standUp')}</button>`;
+        else if (host && !x.online) btns = `<button type="button" class="mini-b" data-bot="${i}">🤖</button>`;
+      }
+      return `<div class="lseat ${team} ${me ? 'me' : ''}" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%">${avatar}<div class="ln">${name}</div>${btns}</div>`;
     }).join('');
     const spect = S.players.filter(p => p.seat < 0);
-    const optsHtml = cat.opts.map(o => `<div class="opts"><span class="tiny"><b>${t('opt.' + o.id)}</b></span>${o.vals.map(v =>
-      `<button type="button" class="chip ${S.opts[o.id] === v ? 'on' : ''}" ${host ? `data-opt="${o.id}" data-v="${v}"` : 'disabled'}>${v === 0 && o.id === 'target' ? t('opt.target.0') : v}</button>`).join('')}</div>`).join('');
-    return `<div class="lobbygrid">
-      <div class="panel">${host ? gameTiles(S.game, true).replace(/class="cat"/g, 'class="cat" style="color:var(--ink)"') : `<h3 style="margin:.2rem 0">${GAME_META[S.game].em} ${t('g.' + S.game)}</h3>`}
-        <div class="opts"><span class="tiny"><b>${t('numPlayers')}</b></span>${cat.seats.map(n => `<button type="button" class="chip ${S.n === n ? 'on' : ''}" ${host ? `data-n="${n}"` : 'disabled'}>${n}${n === 2 && S.game === 'hearts' ? ' (1 vs 1)' : ''}${n === 4 && cat.teams ? ' (2 vs 2)' : ''}</button>`).join('')}</div>
-        ${optsHtml}
-        <details ${host ? '' : 'open'}><summary><b>📖 ${t('rules')}</b></summary><ul class="rules">${t('r.' + S.game)}</ul></details></div>
-      <div class="panel"><h3 style="margin:.2rem 0 .6rem">🪑 ${t('seats')}</h3><div class="seats">${seatRows}</div>
-        ${host ? `<div class="row" style="margin-top:.8rem"><button type="button" class="sec sm" data-act="fillBots">🤖 ${t('fillBots')}</button><span style="flex:1"></span><button type="button" class="hot" data-act="start">▶ ${t('start')}</button></div>`
-               : `<p class="muted">${t('waitHost')}</p>`}
-        ${spect.length ? `<p class="tiny muted">👀 ${t('spectators')}: ${spect.map(p => esc(p.name)).join(', ')}</p>` : ''}
-        <p class="tiny muted">🏆 ${t('wins')}: ${S.seats.map((x, i) => x ? esc(x.name) + ' ' + (S.wins[i] || 0) : '').filter(Boolean).join(' · ')}</p></div></div>`;
+    const tableBox = `<section class="panel seatpanel"><h3>🪑 ${t('tableTitle')} <small class="muted">· ${t('seatsN', { n })}</small></h3>
+      <div class="ltable"><div class="lfelt"><div class="lf-in"><span class="lf-em">${m.em}</span><b>${t('g.' + S.game)}</b>
+        <small>${filled === n ? '✅ ' + t('ready') : t('missing', { k: n - filled })}</small></div></div>${chairs}</div>
+      ${host ? `<div class="startbar"><button type="button" class="sec" data-act="fillBots">🤖 ${t('fillBots')}</button>
+        <button type="button" class="hot big" data-act="start" ${filled === n ? '' : 'disabled'}>▶ ${t('start')}</button></div>` : `<p class="waithost">⏳ ${t('waitHost')}</p>`}
+      ${spect.length ? `<p class="tiny muted">👀 ${t('spectators')}: ${spect.map(p => esc(p.name)).join(', ')}</p>` : ''}
+      <p class="tiny muted">🏆 ${t('wins')}: ${S.seats.map((x, i) => x ? esc(x.name) + ' ' + (S.wins[i] || 0) : '').filter(Boolean).join(' · ')}</p></section>`;
+    return `<div class="lobby2">${picker}<div class="lobbymain">${hero}${tableBox}</div></div>`;
   }
   function table() {
     const R = TV.GAMEUI[S.game];
@@ -161,11 +220,18 @@
     $('#chatIn').placeholder = t('chatPh');
     const app = $('#app');
     const focusId = document.activeElement && document.activeElement.id, val = focusId && document.activeElement.value;
+    const keepScroll = ['.gtiles', '.tabs'].map(q => [q, (app.querySelector(q) || {}).scrollLeft || 0]);
     const prev = new Set([...app.querySelectorAll('.stage [data-card]')].map(e => e.dataset.card));
     const myTurn = S && S.g && S.mySeat >= 0 && S.g.actors.includes(S.mySeat) && S.g.state !== 'handEnd' && S.g.state !== 'matchEnd';
     if (!S) app.innerHTML = home();
-    else app.innerHTML = topbar() + (S.phase === 'lobby' ? lobby() : `<div class="stage ${myTurn ? 'myturn' : ''}">${table()}</div>`);
-    if (prev.size) app.querySelectorAll('.stage [data-card]').forEach(e => { if (!prev.has(e.dataset.card)) e.classList.add('fresh'); });
+    else app.innerHTML = topbar() + (S.phase === 'lobby' ? lobby() : `<div class="wood"><div class="stage ${myTurn ? 'myturn' : ''}">${table()}</div></div>`);
+    keepScroll.forEach(([q, x]) => { const e = app.querySelector(q); if (e) e.scrollLeft = x; });
+    let newTable = 0, newHand = 0;
+    if (prev.size) app.querySelectorAll('.stage [data-card]').forEach(e => { if (!prev.has(e.dataset.card)) { e.classList.add('fresh'); if (e.closest('.hand')) newHand++; else newTable++; } });
+    if (newTable) SFX.play('card'); else if (newHand) SFX.play('deal');
+    if (myTurn && !wasMyTurn) setTimeout(() => SFX.play('turn'), newTable ? 180 : 0);
+    wasMyTurn = !!myTurn;
+    const sb = $('#sfxBtn'); if (sb) { sb.textContent = SFX.on ? '🔊' : '🔇'; sb.title = t('sfx'); }
     if (rulesFor) app.insertAdjacentHTML('beforeend', rulesOverlay());
     if (focusId && $('#' + focusId)) { const e = $('#' + focusId); e.focus(); if (val != null) e.value = val; }
     $('#chatBtn').classList.toggle('hidden', !S);
@@ -196,6 +262,8 @@
   /* ---------- clic ---------- */
   document.addEventListener('click', async e => {
     const lb = e.target.closest('#lang button'); if (lb) { TV.setLang(lb.dataset.lang); return; }
+    if (e.target.closest('#sfxBtn')) { SFX.toggle(); SFX.play('deal'); return render(); }
+    const lt = e.target.closest('[data-ltab]'); if (lt) { lobbyCat = lt.dataset.ltab; return render(); }
     const el = e.target.closest('[data-act],[data-seat],[data-bot],[data-unbot],[data-pick],[data-n],[data-opt],[data-rules]');
     if (el && $('#app').contains(el) || (el && el.dataset.act === 'closeRules')) {
       const d = el.dataset;
